@@ -1,0 +1,133 @@
+[data-theme="apple"] {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+  font-optical-sizing: auto;
+  background: #f4f5f8;
+  color: #202126;
+  --muted: #565c68;
+  --border: #dce0e8;
+  --green: #005dc7;
+  --mint: #e6f1ff;
+  --protein: #5684ea;
+  --carb: #51ae92;
+  --fat: #f0b05c;
+  --vegetable: #98c89b;
+  --chart-grid: #dde3ef;
+  --chart-text: #545a68;
+  --chart-line: #126ce4;
+  --chart-bar: #4787ed;
+  --chart-goal: #9b5720;
+  --intake-subtotal: #f1f5fd;
+  --intake-table-header: #f5f6fa;
+}
+[data-theme="apple"] body {
+  background: radial-gradient(ellipse 58rem 25rem at 80% 0, #eaf0ff, transparent 86%);
+}
+[data-theme="apple"] :focus-visible { outline-color: #136ee3; }
+[data-theme="apple"] .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  border: 0;
+  background: #f7f8fcdb;
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+}
+[data-theme="apple"] .site-header::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: .6rem;
+  background: linear-gradient(#f7f8fc82, transparent);
+  pointer-events: none;
+}
+[data-theme="apple"] .header-inner { min-height: 4.3rem; }
+[data-theme="apple"] .brand { color: #20242c; letter-spacing: -.015em; }
+[data-theme="apple"] .brand-mark { background: #126ae9; box-shadow: 0 3px 8px #256bda36; }
+[data-theme="apple"] .brand-mark i { background: #fff; }
+[data-theme="apple"] nav a { border-radius: 99px; letter-spacing: .005em; }
+[data-theme="apple"] nav a:hover { color: #174167; background: #e8eef9; }
+[data-theme="apple"] nav a[aria-current] { color: #0056bb; background: #e0ecff; }
+[data-theme="apple"] h1 {
+  color: #171b27;
+  font-size: clamp(1.75rem, 4.6vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -.04em;
+  scroll-margin-top: 10rem;
+}
+[data-theme="apple"] h2 { letter-spacing: -.017em; }
+[data-theme="apple"] .intro { padding-top: clamp(1.8rem, 5vw, 3.1rem); }
+[data-theme="apple"] .intro p { margin-top: .65rem; }
+[data-theme="apple"] .card {
+  border-radius: 1.3rem;
+  border-color: #e5e8ef;
+  box-shadow: 0 2px 5px #1f305009, 0 10px 27px #1f305008;
+}
+[data-theme="apple"] .button { border-radius: .72rem; min-height: 44px; touch-action: manipulation; }
+[data-theme="apple"] .button,
+[data-theme="apple"] .history-actions button {
+  transition: transform 130ms ease-out;
+}
+[data-theme="apple"] .button:active:not(:disabled),
+[data-theme="apple"] .history-actions button:active:not(:disabled) {
+  transform: scale(.972);
+  transition: transform 65ms ease-out;
+}
+[data-theme="apple"] .primary { background: #0866d9; color: #fff; }
+[data-theme="apple"] .primary:hover { background: #035bbf; }
+[data-theme="apple"] .subtle { border-color: #dce4f2; background: #f9fbff; color: #005bbf; }
+[data-theme="apple"] .subtle:hover:not(:disabled), [data-theme="apple"] .theme-toggle[aria-pressed="true"] { background: #e6efff; }
+[data-theme="apple"] .theme-toggle { border-radius: 99px; }
+[data-theme="apple"] .segmented { background: #edf0f6; border-color: #e8ebf1; }
+[data-theme="apple"] .segmented input:checked + span { border-color: #dbe2ee; }
+[data-theme="apple"] .segmented input:focus-visible + span { outline-color: #136ee3; }
+[data-theme="apple"] :is(input[type="number"], input[type="date"], select) {
+  border-radius: .62rem;
+  border-color: #dce2ee;
+  background-color: #f9faff;
+  color: #222836;
+  min-height: 44px;
+}
+[data-theme="apple"] .slider-field output { color: #005bbf; background: var(--mint); }
+[data-theme="apple"] .slider-field input::-webkit-slider-runnable-track { background: linear-gradient(to right, #3c82eb var(--fill, 50%), #e4eaf7 var(--fill, 50%)); }
+[data-theme="apple"] .slider-field input::-moz-range-track { background: linear-gradient(to right, #3c82eb var(--fill, 50%), #e4eaf7 var(--fill, 50%)); }
+[data-theme="apple"] .slider-field input::-webkit-slider-thumb { background: #1469db; box-shadow: 0 0 0 1px #1469db; }
+[data-theme="apple"] .slider-field input::-moz-range-thumb { background: #1469db; box-shadow: 0 0 0 1px #1469db; }
+[data-theme="apple"] .energy {
+  border: 1px solid #dbe6fe;
+  border-radius: 1.38rem;
+  background: linear-gradient(125deg, #fdfdff 0%, #eef4ff 66%, #e9eaff 100%);
+  color: #203253;
+  box-shadow: 0 8px 24px #375da218;
+}
+[data-theme="apple"] .energy::after {
+  background: repeating-radial-gradient(circle, transparent 0 19px, #7a9df128 20px 21px);
+}
+[data-theme="apple"] .energy-main strong { color: #075cd1; font-weight: 735; }
+[data-theme="apple"] .energy :is(h2, .deficit-summary, .energy-main > span, .energy-details span, .energy-details small) { color: #415675; }
+[data-theme="apple"] .energy-details, [data-theme="apple"] .energy-details > div + div { border-color: #ccd9f0; }
+[data-theme="apple"] .notice { border-color: #f1d8b3; background: #fff7eb; color: #79521e; }
+[data-theme="apple"] .macro-row + .macro-row, [data-theme="apple"] .section-rule,
+[data-theme="apple"] th, [data-theme="apple"] td { border-color: #e8ebf3; }
+[data-theme="apple"] th { color: #445167; background: #f5f6fa; }
+[data-theme="apple"] tfoot td { background: #f1f5fd; }
+[data-theme="apple"] .history-actions button { border-color: #dce4f2; border-radius: .55rem; min-height: 32px; }
+[data-theme="apple"] .history-actions .append-intake { color: #005bbf; }
+[data-theme="apple"] .summary-card:nth-child(1) .summary-value strong { color: #075cd1; }
+[data-theme="apple"] .summary-difference { color: #245f56; }
+[data-theme="apple"] .summary-difference[data-over] { color: #865020; }
+[data-theme="apple"] .empty-state { background: #f8f9fd; border-color: #d7e0ee; }
+[data-theme="apple"] .mini-chart { background: #e6efff; }
+[data-theme="apple"] .mini-chart i { background: #6c9ce9; }
+@media (max-width: 850px) {
+  [data-theme="apple"] .header-inner { padding-block: .5rem; }
+  [data-theme="apple"] .account .button { min-height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="apple"] .button, [data-theme="apple"] .history-actions button { transition: none; }
+  [data-theme="apple"] .button:active:not(:disabled),
+  [data-theme="apple"] .history-actions button:active:not(:disabled) { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  [data-theme="apple"] .site-header { background: #f7f8fc; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 1px solid #959eaf; }
+  [data-theme="apple"] .site-header::after { display: none; }
+}

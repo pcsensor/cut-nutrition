@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="{{ theme }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="{{ '#f4f5f8' if theme == 'apple' else '#f6f8f5' }}">
+  <title>个人减脂饮食计算器</title>
+  <meta name="description" content="估算每日热量、蛋白质、脂肪和碳水，安排餐次并记录体重。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/apple.css">
+  <script src="/assets/model.js" defer></script>
+  <script src="/assets/api.js" defer></script>
+  <script src="/assets/theme.js" defer></script>
+  <script src="/assets/app.js" defer></script>
+  <script src="/assets/intake.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="#calculator" aria-label="减脂饮食计算器首页">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>减脂饮食计算器</span>
+      </a>
+      <nav class="app-navigation" aria-label="主要导航">
+        <a href="#calculator" data-view="calculator">计算器</a>
+        <a href="#intake" data-view="intake">每日热量记录</a>
+        <a href="#meals" data-view="meals">餐次分配</a>
+        <a href="#progress" data-view="progress">体重记录</a>
+      </nav>
+      <div class="account">
+        <span id="account-name"></span>
+        <button id="theme-toggle" class="button subtle theme-toggle" type="button" aria-label="Apple 风格主题" aria-pressed="{{ 'true' if theme == 'apple' else 'false' }}" disabled>
+          <span class="theme-icon" aria-hidden="true"></span><span id="theme-label">{{ 'Apple' if theme == 'apple' else '经典' }}</span>
+        </button>
+        <button type="button" class="button subtle" id="logout">退出登录</button>
+      </div>
+    </div>
+  </header>
+  <p id="theme-feedback" class="shell feedback theme-feedback" role="status"></p>
+  <p id="app-status" class="shell app-status" role="status">正在读取账号数据…</p>
+  <main class="shell" id="app-content" hidden>
+    <section id="calculator-view" data-page="calculator" aria-labelledby="calculator-title">
+      <div class="intro">
+        <div class="intro-copy">
+          <h1 id="calculator-title" tabindex="-1">个人减脂饮食计算器</h1>
+          <p>根据体重、活动量和热量缺口，估算每日热量与三大营养素。</p>
+        </div>
+        <button class="button subtle" id="reset" type="button">恢复示例</button>
+      </div>
+      <div class="dashboard">
+        <form id="calculator-form" class="card settings">
+          <div class="card-head">
+            <h2>个人资料</h2>
+            <p>先填写身体数据，再设定饮食目标。</p>
+          </div>
+          <fieldset class="sex">
+            <legend>性别</legend>
+            <div class="segmented">
+              <label><input name="sex" type="radio" value="male" checked><span>男</span></label>
+              <label><input name="sex" type="radio" value="female"><span>女</span></label>
+            </div>
+          </fieldset>
+          <div class="measurements">
+            <label>年龄<span class="unit-input"><input name="age" type="number" min="18" max="120" step="1" required value="25"><span>岁</span></span></label>
+            <label>身高<span class="unit-input"><input name="height" type="number" min="100" max="250" step="0.1" required value="175"><span>cm</span></span></label>
+            <label>体重<span class="unit-input"><input name="weight" type="number" min="25" max="500" step="0.1" required value="75"><span>kg</span></span></label>
+          </div>
+          <label class="activity">活动量
+            <select name="activity">
+              <option value="1.2">久坐 · 1.2</option>
+              <option value="1.375" selected>轻度活动 · 1.375</option>
+              <option value="1.55">中度活动 · 1.55</option>
+              <option value="1.725">高强度活动 · 1.725</option>
+              <option value="1.9">重体力活动 · 1.9</option>
+            </select>
+          </label>
+          <div class="section-rule"></div>
+          <div class="card-head target-head"><h2>减脂目标</h2></div>
+          <div class="slider-field">
+            <div><label for="deficit">热量缺口</label><output id="deficit-value" for="deficit">15%</output></div>
+            <input id="deficit" name="deficit" type="range" min="10" max="20" step="1" value="15">
+            <div class="range-labels" aria-hidden="true"><span>10%</span><span>15%</span><span>20%</span></div>
+          </div>
+          <label class="protein">蛋白质标准
+            <select name="protein">
+              <option value="1.2">1.2 g/kg</option>
+              <option value="1.6">1.6 g/kg</option>
+              <option value="1.8" selected>1.8 g/kg</option>
+              <option value="2">2.0 g/kg</option>
+              <option value="2.2">2.2 g/kg</option>
+            </select>
+          </label>
+          <div class="slider-field fat-field">
+            <div><label for="fat">脂肪占比</label><output id="fat-value" for="fat">25%</output></div>
+            <input id="fat" name="fat" type="range" min="20" max="35" step="1" value="25">
+            <div class="range-labels" aria-hidden="true"><span>20%</span><span>35%</span></div>
+          </div>
+          <button type="submit" class="button primary calculate">计算每日目标</button>
+          <p id="form-feedback" class="feedback" role="status"></p>
+        </form>
+        <div class="results" aria-label="计算结果">
+          <article class="energy" aria-labelledby="energy-title">
+            <h2 id="energy-title">每日减脂热量</h2>
+            <div class="energy-main"><strong id="calories">—</strong><span>kcal / 天</span></div>
+            <p id="deficit-summary" class="deficit-summary"></p>
+            <div class="energy-details">
+              <div><span>基础代谢 BMR</span><strong id="bmr">—</strong><small> kcal</small></div>
+              <div><span>维持热量 TDEE</span><strong id="tdee">—</strong><small> kcal</small></div>
+            </div>
+          </article>
+          <p id="result-notice" class="notice" role="status" hidden></p>
+          <article class="card macros">
+            <div class="card-head">
+              <h2>三大营养素</h2>
+              <p>每日目标克数与热量占比</p>
+            </div>
+            <div class="macro-content">
+              <div class="ring" id="macro-ring" aria-hidden="true"><div>热量<br>构成</div></div>
+              <div class="macro-list">
+                <div class="macro-row"><span><i class="dot protein-color"></i>蛋白质</span><strong id="protein-grams">—</strong><span id="protein-percent">—</span></div>
+                <div class="macro-row"><span><i class="dot carb-color"></i>碳水</span><strong id="carb-grams">—</strong><span id="carb-percent">—</span></div>
+                <div class="macro-row"><span><i class="dot fat-color"></i>脂肪</span><strong id="fat-grams">—</strong><span id="fat-percent">—</span></div>
+              </div>
+            </div>
+          </article>
+          <article class="card plate">
+            <div class="plate-chart" role="img" aria-label="蔬菜占一半，优质蛋白和主食各占四分之一"><span></span></div>
+            <div>
+              <h2>每餐餐盘参考</h2>
+              <p>按餐盘面积分配</p>
+              <ul><li><i class="dot vegetable-color"></i>蔬菜 <strong>50%</strong></li><li><i class="dot protein-color"></i>优质蛋白 <strong>25%</strong></li><li><i class="dot fat-color"></i>主食 <strong>25%</strong></li></ul>
+            </div>
+          </article>
+          <p id="pace-note" class="pace-note"></p>
+        </div>
+      </div>
+      <details class="card method">
+        <summary>计算依据与适用范围</summary>
+        <div>
+          <p>基础代谢采用 Mifflin–St Jeor 静息能量消耗公式：10 × 体重（kg）＋ 6.25 × 身高（cm）− 5 × 年龄，男性加 5，女性减 161。维持热量 = 基础代谢 × 活动系数，每日减脂热量 = 维持热量 ×（1 − 热量缺口）。</p>
+          <p>蛋白质 = 体重 × 蛋白质标准，脂肪 = 每日减脂热量 × 脂肪占比 ÷ 9，碳水 =（每日减脂热量 − 蛋白质克数 × 4 − 脂肪克数 × 9）÷ 4。底层计算保留小数，页面数值按显示精度四舍五入。</p>
+          <p>供健康成年人估算参考。未满 18 岁及孕期、哺乳期人群应使用适合自身情况的专业指导。</p>
+          <p class="sources"><a href="https://doi.org/10.1093/ajcn/51.2.241" target="_blank" rel="noopener noreferrer">Mifflin–St Jeor 原始论文</a><a href="https://www.niddk.nih.gov/health-information/weight-management/body-weight-planner" target="_blank" rel="noopener noreferrer">NIDDK 体重规划工具</a></p>
+        </div>
+      </details>
+    </section>
+    <section id="intake-view" data-page="intake" aria-labelledby="intake-title" hidden>
+      <div class="intro intake-intro">
+        <div class="intro-copy"><h1 id="intake-title" tabindex="-1">每日热量记录</h1><p>记录每餐摄入，查看全天合计和当前目标的差距。</p></div>
+        <label class="intake-date">记录日期<input id="intake-date" type="date" min="1900-01-01" required></label>
+      </div>
+      <p id="intake-load-status" class="notice" role="status" hidden></p>
+      <div class="intake-summary" id="intake-summary" aria-label="每日摄入和目标"></div>
+      <p id="intake-goal-note" class="intake-goal-note"></p>
+      <div class="secondary-grid intake-grid">
+        <form class="card secondary-card" id="intake-form">
+          <div class="card-head"><h2 id="intake-form-title">追加早餐</h2><p>同一餐可以分多次填写，每笔都会计入餐次小计。</p></div>
+          <label class="intake-meal">餐次<select name="meal"><option value="breakfast">早餐</option><option value="lunch">午餐</option><option value="dinner">晚餐</option><option value="snack">加餐</option></select></label>
+          <div class="intake-fields">
+            <label>热量<span class="unit-input"><input name="calories" type="number" min="0" max="20000" step=".1" inputmode="decimal" placeholder="0" required><span>kcal</span></span></label>
+            <label>蛋白质<span class="unit-input"><input name="protein" type="number" min="0" max="5000" step=".1" inputmode="decimal" placeholder="0" required><span>g</span></span></label>
+            <label>碳水<span class="unit-input"><input name="carb" type="number" min="0" max="5000" step=".1" inputmode="decimal" placeholder="0" required><span>g</span></span></label>
+            <label>脂肪<span class="unit-input"><input name="fat" type="number" min="0" max="5000" step=".1" inputmode="decimal" placeholder="0" required><span>g</span></span></label>
+          </div>
+          <div class="intake-form-actions">
+            <button type="submit" class="button primary" id="intake-save">追加记录</button>
+            <button type="button" class="button subtle" id="intake-cancel" hidden>取消编辑</button>
+          </div>
+          <p class="feedback" id="intake-feedback" role="status"></p>
+        </form>
+        <article class="card secondary-card">
+          <div class="card-head"><h2>当天餐次</h2><p id="intake-count"></p></div>
+          <div class="table-wrap" id="intake-table-wrap" hidden><table>
+            <thead><tr><th scope="col">餐次</th><th scope="col">热量</th><th scope="col">蛋白质</th><th scope="col">碳水</th><th scope="col">脂肪</th><th scope="col">操作</th></tr></thead>
+            <tbody id="intake-rows"></tbody>
+            <tfoot id="intake-total-row"></tfoot>
+          </table></div>
+        </article>
+      </div>
+      <article class="card secondary-card intake-trend">
+        <div class="trend-head">
+          <div class="card-head"><h2>每日摄入趋势</h2><p>以所选日期为截止日，比较每日摄入与当前目标。</p></div>
+          <div class="trend-controls">
+            <label>指标<select id="intake-metric"><option value="calories">热量</option><option value="protein">蛋白质</option><option value="carb">碳水</option><option value="fat">脂肪</option></select></label>
+            <label>范围<select id="intake-range"><option value="7">最近 7 天</option><option value="14">最近 14 天</option><option value="30">最近 30 天</option></select></label>
+          </div>
+        </div>
+        <ul class="trend-legend" aria-label="趋势图图例"><li><i class="dot carb-color"></i>实际摄入</li><li id="intake-goal-legend"><i class="goal-symbol"></i>当前目标</li></ul>
+        <div id="intake-chart-frame" class="chart-frame intake-chart-frame" hidden><canvas id="intake-chart" role="img" aria-label="每日摄入与目标趋势图"></canvas></div>
+        <p id="intake-trend-empty" class="empty-state">录入餐次后，这里会显示每日摄入趋势。</p>
+        <details class="trend-details" id="intake-trend-details" hidden>
+          <summary>查看每日对比明细</summary>
+          <div class="table-wrap"><table>
+            <thead><tr><th scope="col">日期</th><th scope="col">实际摄入</th><th scope="col">当前目标</th><th scope="col">与目标差值</th></tr></thead>
+            <tbody id="intake-trend-rows"></tbody>
+          </table></div>
+        </details>
+      </article>
+    </section>
+    <section id="meals-view" data-page="meals" aria-labelledby="meals-title" hidden>
+      <div class="intro"><div class="intro-copy"><h1 id="meals-title" tabindex="-1">餐次分配</h1><p>把当前的每日热量和营养素目标分到早餐、午餐和晚餐。</p></div><a class="button subtle" href="#calculator">返回计算器</a></div>
+      <div class="secondary-grid">
+        <form id="meal-form" class="card secondary-card">
+          <div class="card-head"><h2>各餐热量比例</h2><p>三个比例相加需等于 100%。</p></div>
+          <div class="meal-controls">
+            <label>早餐<span class="unit-input"><input type="number" name="breakfast" min="0" max="100" step="1" required value="30"><span>%</span></span></label>
+            <label>午餐<span class="unit-input"><input type="number" name="lunch" min="0" max="100" step="1" required value="40"><span>%</span></span></label>
+            <label>晚餐<span class="unit-input"><input type="number" name="dinner" min="0" max="100" step="1" required value="30"><span>%</span></span></label>
+          </div>
+          <p id="meal-total" class="meal-total"></p>
+          <button type="submit" class="button primary">应用分配</button>
+          <p id="meal-feedback" class="feedback" role="status"></p>
+        </form>
+        <article class="card secondary-card">
+          <div class="card-head"><h2>每餐目标</h2><p id="meal-baseline"></p></div>
+          <p id="meal-empty" class="notice" hidden>当前方案没有可分配的营养目标。请返回计算器调整参数。</p>
+          <div class="table-wrap" id="meal-table-wrap"><table>
+            <thead><tr><th scope="col">餐次</th><th scope="col">热量</th><th scope="col">蛋白质</th><th scope="col">碳水</th><th scope="col">脂肪</th></tr></thead>
+            <tbody id="meal-rows"></tbody>
+          </table></div>
+        </article>
+      </div>
+    </section>
+    <section id="progress-view" data-page="progress" aria-labelledby="progress-title" hidden>
+      <div class="intro"><div class="intro-copy"><h1 id="progress-title" tabindex="-1">体重记录</h1><p>记录每日体重，查看近期趋势。</p></div><div class="weight-tools">
+          <input type="file" id="weight-import-file" accept=".csv,text/csv" hidden>
+          <button class="button subtle" id="weight-import" type="button">导入 CSV</button>
+          <button class="button subtle" id="export" type="button" disabled>导出 CSV</button>
+        </div></div>
+      <div class="secondary-grid">
+        <form id="weight-form" class="card secondary-card">
+          <div class="card-head"><h2>添加记录</h2><p>同一天重复保存会更新当天记录。</p></div>
+          <div class="weight-controls">
+            <label>日期<input name="date" type="date" required></label>
+            <label>体重<span class="unit-input"><input name="weight" type="number" min="25" max="500" step=".1" placeholder="输入体重" required><span>kg</span></span></label>
+          </div>
+          <button class="button primary" type="submit">保存体重</button>
+          <p id="weight-feedback" class="feedback" role="status"></p>
+        </form>
+        <article class="card secondary-card trend">
+          <div class="card-head"><h2>体重趋势</h2><p id="trend-summary"></p></div>
+          <div class="chart-frame" id="chart-frame" hidden><canvas id="weight-chart" role="img" aria-label="近期体重趋势图"></canvas></div>
+          <div id="trend-empty" class="empty-state"><span class="mini-chart" aria-hidden="true"><i></i><i></i><i></i></span><p>记录至少两个日期的体重后，这里会显示趋势。</p></div>
+        </article>
+      </div>
+      <article class="card secondary-card weight-history">
+        <div class="card-head"><h2>历史记录</h2><p>记录保存在当前账号中。</p></div>
+        <p id="history-empty" class="empty-history">暂无体重记录。</p>
+        <div class="table-wrap" id="history-table-wrap" hidden><table>
+          <thead><tr><th scope="col">日期</th><th scope="col">体重</th><th scope="col">操作</th></tr></thead><tbody id="weight-rows"></tbody>
+        </table></div>
+      </article>
+    </section>
+    <footer class="footer"><span>个人减脂饮食计算器</span><span>参数与记录保存在当前账号的 SQLite 数据库中</span></footer>
+  </main>
+</body>
+</html>

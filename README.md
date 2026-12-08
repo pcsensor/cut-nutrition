@@ -1,0 +1,60 @@
+# 个人减脂饮食计算器
+
+本地 Web 程序，使用 Python 3.11+、Flask 和 SQLite。首次安装 Python 依赖需要联网，安装后可以离线运行。
+
+## 本地启动
+
+在 macOS 或 Linux 的终端进入解压后的项目目录，运行：
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python server.py create-user justin
+.venv/bin/python server.py serve
+```
+
+运行创建账号的命令时，按提示输入两次至少 12 个字符的密码。用户名 `justin` 可以换成你自己的用户名。程序没有预置账号，只有登录后才能读写数据。
+
+打开 [http://127.0.0.1:8080](http://127.0.0.1:8080/)，用刚创建的账号登录。再次启动只需执行最后一条命令。端口占用时，可追加 `--port 8081`。
+
+Windows 可在 PowerShell 中用 `py -m venv .venv` 创建虚拟环境，并将后续命令的 `.venv/bin/python` 替换为 `.\.venv\Scripts\python.exe`。
+
+## 功能
+
+- **计算器**估算每日减脂热量、基础代谢、维持热量和三大营养素。填写个人资料并点击「计算每日目标」后，对照目标会保存到当前账号。
+- **每日热量记录**按日期手动填写早餐、午餐、晚餐和加餐的热量、蛋白质、碳水、脂肪。每餐点「追加」可分多次填写。每笔可以独立编辑和删除，页面自动汇总各餐小计、全天摄入和距目标的差值。
+- **趋势图与对比明细**可切换热量或任一营养素，查看截至所选日期的最近 7、14 或 30 天。所有日期均与当前保存的目标比较。未记录的日期会单独标记，录入数值 0 则保留为 0。
+- **餐次分配**按设置的比例拆分每日目标。
+- **主题**登录后在右上角点击主题按钮，可在经典绿色和 Apple 风格之间切换。选择按账号存到 SQLite，重新登录会恢复。
+- **体重记录**保留趋势和 CSV 导出，并可导入旧版导出的体重 CSV。同日期已有记录时保留现有数据。旧版的计算参数和餐次比例可在新版重新填写。
+
+本地数据库默认位于 `data/nutrition.sqlite3`。账号、会话、主题、计算参数、餐次比例、饮食和体重记录均存于 SQLite。需要重设密码时，执行 `.venv/bin/python server.py reset-password justin`，旧会话会失效。
+
+## 从旧版 SQLite 升级
+
+先停止旧服务并备份整个数据目录或 Docker 数据卷。用新版文件更新旧项目中的程序，保留原有的数据库。重新启动后会自动升级表结构，旧版每餐的总量会被保留为一笔记录。
+
+本地运行时继续使用原有的数据库路径。已有 Docker 部署时，在原 Compose 项目下重新构建，沿用同一个项目名和数据卷。
+
+## 云服务器部署
+
+上传整个项目，使用 Docker Compose。下列命令启用 HTTPS 专用登录 Cookie，并把应用端口绑定到服务器的回环地址：
+
+```sh
+NUTRITION_SECURE_COOKIE=1 docker compose up -d --build
+docker compose exec calculator python server.py create-user justin
+```
+
+在运行于服务器主机的 Caddy 中添加站点，替换为你的域名，并让域名的 DNS 指向服务器：
+
+```caddyfile
+nutrition.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+之后从 HTTPS 域名登录。如果 Caddy 本身也容器化，把两项服务放入同一个 Docker 网络，再将反向代理地址改为 `calculator:8080`。
+
+SQLite 文件保存在 Compose 的 `nutrition-data` 命名卷中。重新构建容器时继续使用同一项目和数据卷即可保留数据库。备份时先停止应用，再备份整个数据目录或数据卷。
+
+[Caddy 反向代理文档](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) · [Docker Compose 数据卷文档](https://docs.docker.com/reference/compose-file/volumes/)

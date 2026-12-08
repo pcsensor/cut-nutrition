@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f8f5">
+  <title>登录 · 个人减脂饮食计算器</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/api.js" defer></script>
+  <script src="/assets/login.js" defer></script>
+</head>
+<body>
+  <main class="login-layout">
+    <section class="card login-card" aria-labelledby="login-title">
+      <div class="login-heading">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <h1 id="login-title">个人减脂饮食计算器</h1>
+        <p>登录后查看你的饮食和体重记录。</p>
+      </div>
+      <form id="login-form" method="post" action="/api/login">
+        <label>用户名<input name="username" type="text" autocomplete="username" maxlength="32" autocapitalize="none" spellcheck="false" required></label>
+        <label>密码<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+        <button type="submit" class="button primary">登录</button>
+        <p id="login-feedback" class="feedback" role="status"></p>
+      </form>
+      <p class="login-note">首次使用时，请通过终端创建账号。</p>
+    </section>
+  </main>
+</body>
+</html>

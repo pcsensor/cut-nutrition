@@ -1,0 +1,13 @@
+services:
+  calculator:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      NUTRITION_SECURE_COOKIE: "${NUTRITION_SECURE_COOKIE:-0}"
+    volumes:
+      - nutrition-data:/app/data
+
+volumes:
+  nutrition-data:
