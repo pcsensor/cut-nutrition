@@ -59,6 +59,15 @@ CREATE TABLE IF NOT EXISTS weights (
     tenths_kg INTEGER NOT NULL CHECK(tenths_kg BETWEEN 250 AND 5000),
     PRIMARY KEY (user_id, day)
 );
+CREATE TABLE IF NOT EXISTS day_targets (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    calories INTEGER NOT NULL CHECK(calories BETWEEN 1 AND 20000),
+    protein INTEGER CHECK(protein BETWEEN 0 AND 50000),
+    carb INTEGER CHECK(carb BETWEEN 0 AND 50000),
+    fat INTEGER CHECK(fat BETWEEN 0 AND 50000),
+    PRIMARY KEY (user_id, day)
+);
 """
 INTAKE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS intake (
@@ -94,6 +103,10 @@ def initialize(path):
             if "theme" not in settings_columns:
                 db.execute("""ALTER TABLE settings ADD COLUMN theme TEXT NOT NULL DEFAULT 'classic'
                               CHECK(theme IN ('classic','apple'))""")
+            target_columns = {column["name"] for column in db.execute("PRAGMA table_info(day_targets)")}
+            for name in ("protein", "carb", "fat"):
+                if name not in target_columns:
+                    db.execute(f"ALTER TABLE day_targets ADD COLUMN {name} INTEGER CHECK({name} BETWEEN 0 AND 50000)")
             intake_columns = {column["name"] for column in db.execute("PRAGMA table_info(intake)")}
             legacy_intake = bool(intake_columns) and "id" not in intake_columns
             if legacy_intake:
@@ -173,6 +186,68 @@ def meal_entry(row):
 
 def intake_values(body):
     return [tenths(body.get(key), 0, 20000 if key == "calories" else 5000) for key in NUTRIENTS]
+
+
+def valid_day_target(value):
+    if type(value) is not int or not 1 <= value <= 20000:
+        abort(400, description="热量目标须为 1 至 20,000 kcal 的整数。")
+    return value
+
+
+def macro_target(value):
+    return None if value is None else tenths(value, 0, 5000)
+
+
+def day_target_values(body):
+    values = body.get("targets")
+    if not isinstance(values, dict):
+        abort(400, description="请填写当日的热量和三大营养素目标。")
+    return {
+        "calories": valid_day_target(values.get("calories")),
+        "protein": macro_target(values.get("protein")),
+        "carb": macro_target(values.get("carb")),
+        "fat": macro_target(values.get("fat")),
+    }
+
+
+def optional_day_targets(body):
+    return None if body.get("targets") is None else day_target_values(body)
+
+
+def target_payload(values):
+    return {
+        key: values[key] if key == "calories" or values[key] is None else values[key] / 10
+        for key in NUTRIENTS
+    }
+
+
+def day_target_rows(db, user_id, start, end):
+    rows = db.execute(
+        "SELECT day, calories, protein, carb, fat FROM day_targets WHERE user_id = ? AND day BETWEEN ? AND ?",
+        (user_id, start, end),
+    )
+    return {row["day"]: target_payload(row) for row in rows}
+
+
+def upsert_day_target(db, user_id, day, targets):
+    db.execute(
+        """INSERT INTO day_targets(user_id, day, calories, protein, carb, fat)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, day) DO UPDATE SET
+            calories = excluded.calories, protein = excluded.protein,
+            carb = excluded.carb, fat = excluded.fat""",
+        (user_id, day, targets["calories"], targets["protein"], targets["carb"], targets["fat"]),
+    )
+
+
+def prune_day_targets(db, user_id, days):
+    placeholders = ",".join("?" for _ in days)
+    db.execute(
+        f"""DELETE FROM day_targets WHERE user_id = ? AND day IN ({placeholders})
+        AND NOT EXISTS (SELECT 1 FROM intake
+                        WHERE intake.user_id = day_targets.user_id AND intake.day = day_targets.day)""",
+        (user_id, *days),
+    )
 
 
 def current_session(db):
@@ -338,7 +413,18 @@ def create_app(path, secure_cookie=False):
             WHERE user_id = ? AND day BETWEEN ? AND ? ORDER BY day, meal, id""",
             (g.user["id"], start.isoformat(), end.isoformat()),
         )
-        return jsonify(entries=[meal_entry(row) for row in records])
+        return jsonify(
+            entries=[meal_entry(row) for row in records],
+            targets=day_target_rows(g.db, g.user["id"], start.isoformat(), end.isoformat()),
+        )
+
+    @app.put("/api/targets/<day>")
+    def save_day_target(day):
+        validate_date(day)
+        targets = day_target_values(json_fields())
+        with g.db:
+            upsert_day_target(g.db, g.user["id"], day, targets)
+        return jsonify(targets=target_payload(targets))
 
     @app.put("/api/theme")
     def save_theme():
@@ -419,7 +505,10 @@ def create_app(path, secure_cookie=False):
             WHERE user_id = ? AND day BETWEEN ? AND ? ORDER BY day, meal, id""",
             (g.user["id"], start.isoformat(), end.isoformat()),
         )
-        return jsonify(entries=[meal_entry(row) for row in records])
+        return jsonify(
+            entries=[meal_entry(row) for row in records],
+            targets=day_target_rows(g.db, g.user["id"], start.isoformat(), end.isoformat()),
+        )
 
     @app.delete("/api/intake")
     def delete_intake_days():
@@ -436,6 +525,7 @@ def create_app(path, secure_cookie=False):
                 f"DELETE FROM intake WHERE user_id = ? AND day IN ({placeholders})",
                 (g.user["id"], *unique),
             )
+            prune_day_targets(g.db, g.user["id"], unique)
         return jsonify(deleted=cursor.rowcount)
 
     @app.post("/api/intake/<day>/<meal>")
@@ -448,6 +538,7 @@ def create_app(path, secure_cookie=False):
         if not isinstance(token, str) or not re.fullmatch(r"[a-f0-9]{32}", token):
             abort(400, description="追加请求无效，请刷新页面后重试。")
         values = intake_values(body)
+        targets = optional_day_targets(body)
         user_id = g.user["id"]
         with g.db:
             cursor = g.db.execute(
@@ -459,6 +550,8 @@ def create_app(path, secure_cookie=False):
                                (user_id, token)).fetchone()
             if row["day"] != day or row["meal"] != meal:
                 abort(409, description="此追加请求已用于另一餐次。")
+            if targets is not None:
+                upsert_day_target(g.db, user_id, day, targets)
         return jsonify(entry=meal_entry(row)), 201 if cursor.rowcount else 200
 
     @app.route("/api/intake/entries/<int:entry_id>", methods=["PUT", "DELETE"])
@@ -468,9 +561,14 @@ def create_app(path, secure_cookie=False):
         lookup = (g.user["id"], entry_id)
         with g.db:
             if request.method == "DELETE":
+                row = g.db.execute("SELECT day FROM intake WHERE user_id = ? AND id = ?", lookup).fetchone()
                 g.db.execute("DELETE FROM intake WHERE user_id = ? AND id = ?", lookup)
+                if row is not None:
+                    prune_day_targets(g.db, g.user["id"], [row["day"]])
                 return jsonify(ok=True)
-            values = intake_values(json_fields())
+            body = json_fields()
+            values = intake_values(body)
+            targets = optional_day_targets(body)
             cursor = g.db.execute(
                 """UPDATE intake SET calories = ?, protein = ?, carb = ?, fat = ?
                 WHERE user_id = ? AND id = ?""",
@@ -479,6 +577,8 @@ def create_app(path, secure_cookie=False):
             if not cursor.rowcount:
                 abort(404, description="这笔记录已不存在。")
             row = g.db.execute(f"SELECT {ENTRY_COLUMNS} FROM intake WHERE user_id = ? AND id = ?", lookup).fetchone()
+            if targets is not None:
+                upsert_day_target(g.db, g.user["id"], row["day"], targets)
         return jsonify(entry=meal_entry(row))
 
     return app

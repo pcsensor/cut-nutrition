@@ -12,16 +12,20 @@ const nutrientFields = {
   fat: { label: "脂肪", unit: "g" }
 };
 const nutrientKeys = Object.keys(nutrientFields);
+const intakeTargets = Object.fromEntries(nutrientKeys.map(key => [key, $("target-" + key)]));
+const targetFields = $("day-target-fields");
 let intakeEntries = [];
+let dayTargets = new Map();
 let loadedSelection = "";
 let activeRequest;
 let savingEntry = false;
+let savingTarget = false;
 let editingId = null;
 let pendingAddition = null;
 
 intakeDate.max = intakeDate.value = today();
 
-function intakeGoals() {
+function calculatorGoals() {
   const result = Nutrition.calculate(state.profile);
   if (state.isExample || resultWarning(state.profile, result)) return null;
   return {
@@ -30,6 +34,34 @@ function intakeGoals() {
     carb: Math.round(result.carb * 10) / 10,
     fat: Math.round(result.fat * 10) / 10
   };
+}
+
+function readTargetValue(input, key) {
+  const value = input.valueAsNumber;
+  if (!Number.isFinite(value)) return null;
+  if (key === "calories") {
+    return Number.isInteger(value) && value >= 1 && value <= 20000 ? value : null;
+  }
+  const tenths = Math.round(value * 10);
+  if (tenths < 0 || tenths > 50000 || Math.abs(value * 10 - tenths) > 1e-6) return null;
+  return tenths / 10;
+}
+
+function dayGoals() {
+  return Object.fromEntries(nutrientKeys.map(key => [key, readTargetValue(intakeTargets[key], key)]));
+}
+
+function fillTargetInputs() {
+  if (!validDate(intakeDate.value)) {
+    for (const key of nutrientKeys) intakeTargets[key].value = "";
+    return;
+  }
+  const stored = dayTargets.get(intakeDate.value);
+  const calc = calculatorGoals();
+  for (const key of nutrientKeys) {
+    const value = stored?.[key] ?? calc?.[key];
+    intakeTargets[key].value = value ?? "";
+  }
 }
 
 function intakeValue(value, key) {
@@ -79,6 +111,7 @@ function setEntryControls() {
   intakeForm.elements.meal.disabled = unavailable || editingId !== null;
   for (const button of $("intake-rows").querySelectorAll("button")) button.disabled = unavailable;
   intakeDate.disabled = intakeRange.disabled = savingEntry;
+  for (const input of Object.values(intakeTargets)) input.disabled = unavailable || savingTarget;
 }
 
 function renderEntryForm() {
@@ -106,13 +139,14 @@ function renderIntakeSummary(entries, totals, goals) {
     card.className = "card summary-card";
     card.innerHTML = '<h2></h2><p class="summary-value"><strong></strong><span></span></p>'
       + '<p class="summary-goal"></p><p class="summary-difference"></p>';
+    const goal = goals?.[key] ?? null;
     card.querySelector("h2").textContent = nutrientFields[key].label;
     card.querySelector("strong").textContent = entries.length ? grams(totals[key]) : "—";
     card.querySelector(".summary-value span").textContent = nutrientFields[key].unit;
-    card.querySelector(".summary-goal").textContent = goals ? "目标 " + intakeValue(goals[key], key) : "目标待设定";
+    card.querySelector(".summary-goal").textContent = goal != null ? "目标 " + intakeValue(goal, key) : "目标待设定";
     const diff = card.querySelector(".summary-difference");
-    if (entries.length && goals) {
-      const difference = Math.round((totals[key] - goals[key]) * 10) / 10;
+    if (entries.length && goal != null) {
+      const difference = Math.round((totals[key] - goal) * 10) / 10;
       diff.textContent = difference > 0 ? "超出 " + intakeValue(difference, key)
         : difference < 0 ? "还差 " + intakeValue(-difference, key) : "达到目标";
       diff.toggleAttribute("data-over", difference > 0);
@@ -120,13 +154,13 @@ function renderIntakeSummary(entries, totals, goals) {
     return card;
   }));
   const note = $("intake-goal-note");
-  if (goals) {
-    note.textContent = "各日期均与计算器当前保存的目标比较。";
+  if (nutrientKeys.every(key => goals[key] != null)) {
+    note.textContent = "各餐合计与上方当日目标比较。";
   } else {
     const link = document.createElement("a");
     link.href = "#calculator";
     link.textContent = "去计算器设置每日目标";
-    note.replaceChildren(link, "，保存后即可查看差值。");
+    note.replaceChildren(link, "，或在上方手动填写完整的当日目标。");
   }
 }
 
@@ -210,12 +244,14 @@ function intakeDays() {
   return Array.from({ length: range }, () => {
     const date = day.toISOString().slice(0, 10);
     const entries = entriesByDay.get(date);
+    const totals = entries ? totalIntake(entries) : null;
+    const targets = totals ? dayTargets.get(date) ?? null : null;
     day.setUTCDate(day.getUTCDate() + 1);
-    return { date, totals: entries ? totalIntake(entries) : null };
+    return { date, totals, targets };
   });
 }
 
-function drawIntakeChart(days, key, goal) {
+function drawIntakeChart(days, key) {
   const canvas = $("intake-chart");
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -227,7 +263,8 @@ function drawIntakeChart(days, key, goal) {
   const colors = chartColors();
   context.scale(scale, scale);
   context.font = "12px system-ui";
-  const maxInput = Math.max(1, goal ?? 0, ...days.map(day => day.totals?.[key] ?? 0));
+  const goals = days.map(day => day.totals && day.targets ? day.targets[key] ?? null : null);
+  const maxInput = Math.max(1, ...goals.filter(value => value != null), ...days.map(day => day.totals?.[key] ?? 0));
   const magnitude = 10 ** Math.floor(Math.log10(maxInput));
   const max = Math.ceil(maxInput * 1.08 / (magnitude / 2)) * (magnitude / 2);
   const left = Math.ceil(context.measureText(grams(max)).width) + 10;
@@ -260,16 +297,18 @@ function drawIntakeChart(days, key, goal) {
     context.fillRect(middle - barWidth / 2, chartTop, barWidth, bottom - chartTop);
   });
 
-  if (goal !== null) {
-    context.strokeStyle = colors.goal;
-    context.lineWidth = 1.75;
-    context.setLineDash([5, 4]);
+  context.strokeStyle = colors.goal;
+  context.lineWidth = 1.75;
+  context.setLineDash([5, 4]);
+  days.forEach((_day, index) => {
+    const goal = goals[index];
+    if (goal == null) return;
     context.beginPath();
-    context.moveTo(left, y(goal));
-    context.lineTo(right, y(goal));
+    context.moveTo(left + index * slot + 1, y(goal));
+    context.lineTo(left + (index + 1) * slot - 1, y(goal));
     context.stroke();
-    context.setLineDash([]);
-  }
+  });
+  context.setLineDash([]);
 
   const maximumLabels = Math.max(2, Math.floor((right - left) / 45));
   const spacing = Math.max(1, Math.ceil((days.length - 1) / (maximumLabels - 1)));
@@ -288,29 +327,30 @@ function drawIntakeChart(days, key, goal) {
 function renderIntakeTrend() {
   const hasRecords = intakeEntries.length > 0;
   const key = intakeMetric.value;
-  const goal = intakeGoals()?.[key] ?? null;
+  const days = intakeDays();
+  const hasGoal = days.some(day => day.totals && day.targets?.[key] != null);
   $("intake-chart-frame").hidden = !hasRecords;
   $("intake-trend-empty").hidden = hasRecords || loadedSelection !== selectionKey();
   $("intake-trend-details").hidden = !hasRecords;
-  $("intake-goal-legend").hidden = goal === null;
+  $("intake-goal-legend").hidden = !hasGoal;
   if (!hasRecords) return;
-  const days = intakeDays();
   const trend = $("intake-chart");
   trend.setAttribute("aria-label", "最近 " + days.length + " 天的" + nutrientFields[key].label
-    + "摄入趋势" + (goal === null ? "" : "，当前目标 " + intakeValue(goal, key)));
-  $("intake-trend-rows").replaceChildren(...days.slice().reverse().map(({ date, totals }) => {
-    const difference = totals && goal !== null ? Math.round((totals[key] - goal) * 10) / 10 : null;
+    + "摄入趋势" + (hasGoal ? "，并标出目标" : ""));
+  $("intake-trend-rows").replaceChildren(...days.slice().reverse().map(({ date, totals, targets }) => {
+    const goal = totals && targets ? targets[key] ?? null : null;
+    const difference = totals && goal != null ? Math.round((totals[key] - goal) * 10) / 10 : null;
     const label = difference === null ? "—" : (difference > 0 ? "+" : "") + intakeValue(difference, key);
     return makeRow([date, totals ? intakeValue(totals[key], key) : "未记录",
-      goal === null ? "—" : intakeValue(goal, key), label, shareLabel(totals && macroEnergyShares(totals))]);
+      goal != null ? intakeValue(goal, key) : "—", label, shareLabel(totals && macroEnergyShares(totals))]);
   }));
-  drawIntakeChart(days, key, goal);
+  drawIntakeChart(days, key);
 }
 
 function renderIntake() {
   const entries = currentMealEntries();
   const totals = totalIntake(entries);
-  renderIntakeSummary(entries, totals, intakeGoals());
+  renderIntakeSummary(entries, totals, dayGoals());
   renderIntakeShares(totals);
   renderIntakeRows(entries, totals);
   renderIntakeTrend();
@@ -325,8 +365,11 @@ async function loadIntake({ resetForm = false } = {}) {
   const days = intakeRange.value;
   const status = $("intake-load-status");
   intakeEntries = [];
+  dayTargets = new Map();
   loadedSelection = "";
+  feedback("target-feedback");
   if (resetForm) beginEntry(intakeForm.elements.meal.value);
+  fillTargetInputs();
   renderIntake();
   status.hidden = false;
   status.textContent = "正在读取记录…";
@@ -335,8 +378,10 @@ async function loadIntake({ resetForm = false } = {}) {
     const data = await api("/intake?" + query, { signal: controller.signal });
     if (controller.signal.aborted) return false;
     intakeEntries = data.entries;
+    dayTargets = new Map(Object.entries(data.targets ?? {}));
     loadedSelection = key;
     status.hidden = true;
+    fillTargetInputs();
     renderIntake();
     return true;
   } catch (error) {
@@ -366,8 +411,41 @@ function forgetIntakeDays(days) {
   activeRequest = undefined;
   loadedSelection = "";
   intakeEntries = intakeEntries.filter(entry => !days.has(entry.day));
+  for (const day of days) dayTargets.delete(day);
+  if (validDate(intakeDate.value) && days.has(intakeDate.value)) fillTargetInputs();
   if (editingId !== null && removed.some(entry => entry.id === editingId)) {
     beginEntry(intakeForm.elements.meal.value);
+  }
+}
+
+async function saveDayTargets() {
+  if (savingTarget || loadedSelection !== selectionKey()) return;
+  const day = intakeDate.value;
+  const goals = dayGoals();
+  if (nutrientKeys.some(key => goals[key] === null)) {
+    feedback("target-feedback", "请填写完整有效的目标：热量为 1–20,000 的整数，营养素为 0–5,000 g，最多一位小数。", true);
+    fillTargetInputs();
+    return;
+  }
+  const stored = dayTargets.get(day);
+  if (stored && nutrientKeys.every(key => stored[key] === goals[key])) return;
+  savingTarget = true;
+  setEntryControls();
+  feedback("target-feedback", "正在保存当日目标…");
+  try {
+    const data = await api("/targets/" + day, { method: "PUT", body: { targets: goals } });
+    dayTargets.set(day, data.targets);
+    if (intakeDate.value === day) {
+      fillTargetInputs();
+      renderIntake();
+    }
+    feedback("target-feedback", "已保存当日目标。");
+  } catch (error) {
+    feedback("target-feedback", error.message, true);
+    if (intakeDate.value === day) fillTargetInputs();
+  } finally {
+    savingTarget = false;
+    setEntryControls();
   }
 }
 
@@ -381,12 +459,17 @@ async function saveIntake({ path, method, body, item }) {
     const data = await api(path, { method, body });
     if (method === "DELETE") {
       intakeEntries = intakeEntries.filter(entry => entry.id !== item.id);
+      if (!intakeEntries.some(entry => entry.day === item.day)) {
+        dayTargets.delete(item.day);
+        if (intakeDate.value === item.day) fillTargetInputs();
+      }
       if (editingId === item.id) beginEntry(item.meal);
       focusTarget = "append-" + item.meal;
     } else {
       const entry = data.entry;
       intakeEntries = intakeEntries.filter(previous => previous.id !== entry.id);
       intakeEntries.push(entry);
+      if (body?.targets != null) dayTargets.set(entry.day, body.targets);
       if (method === "POST") pendingAddition = null;
       beginEntry(entry.meal);
     }
@@ -406,6 +489,8 @@ intakeForm.addEventListener("submit", event => {
   event.preventDefault();
   if (savingEntry || loadedSelection !== selectionKey()) return;
   const body = Object.fromEntries(nutrientKeys.map(key => [key, intakeForm.elements[key].valueAsNumber]));
+  const goals = dayGoals();
+  if (nutrientKeys.every(key => goals[key] !== null)) body.targets = goals;
   if (editingId !== null) {
     saveIntake({ path: "/intake/entries/" + editingId, method: "PUT", body });
     return;
@@ -431,7 +516,9 @@ intakeDate.addEventListener("change", () => {
     $("intake-load-status").hidden = true;
     loadedSelection = "";
     intakeEntries = [];
+    dayTargets = new Map();
     beginEntry(intakeForm.elements.meal.value);
+    fillTargetInputs();
     renderIntake();
     return;
   }
@@ -442,6 +529,7 @@ intakeRange.addEventListener("change", () => {
   if (intakeDate.reportValidity()) loadIntake();
 });
 intakeMetric.addEventListener("change", renderIntakeTrend);
+targetFields.addEventListener("change", saveDayTargets);
 
 document.addEventListener("nutrition-route", event => {
   if (event.detail === "intake") {
@@ -450,11 +538,14 @@ document.addEventListener("nutrition-route", event => {
   }
 });
 document.addEventListener("nutrition-goal-change", () => {
-  if (loadedSelection) renderIntake();
+  if (loadedSelection) {
+    fillTargetInputs();
+    renderIntake();
+  }
 });
 function refreshIntakeChart() {
   if (intakeEntries.length && !$("intake-view").hidden) {
-    drawIntakeChart(intakeDays(), intakeMetric.value, intakeGoals()?.[intakeMetric.value] ?? null);
+    drawIntakeChart(intakeDays(), intakeMetric.value);
   }
 }
 window.addEventListener("resize", refreshIntakeChart);

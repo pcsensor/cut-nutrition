@@ -176,6 +176,12 @@ tr:last-child td { border-bottom: 0; }
 .login-card label { display: block; }
 .login-note { margin-top: 16px; }
 .intake-date { display: grid; min-width: 160px; }
+.day-target-card { padding: 19px 23px; margin-bottom: 13px; }
+.day-target-card .card-head { margin-bottom: 12px; }
+.day-target-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 850px) {
+  .day-target-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .intake-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
 .summary-card { min-width: 0; padding: 15px 18px; }
 .summary-card h2 { font-size: .9rem; color: var(--muted); }
@@ -236,7 +242,6 @@ tfoot td { font-weight: 730; background: #f2f6f2; }
 .calendar-selection { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: .87rem; }
 .calendar-selection .button { min-height: 36px; }
 .calendar-selection .delete { color: #8d4236; }
-.calendar-goal-note { color: var(--muted); font-size: .87rem; margin: 5px 0 0; }
 #calendar-status { margin-bottom: 12px; }
 .calendar-scroll { overflow-x: auto; padding-bottom: 2px; }
 .calendar-inner { min-width: 620px; }
@@ -281,7 +286,7 @@ tfoot td { font-weight: 730; background: #f2f6f2; }
   .calendar-target { display: block; white-space: nowrap; font-size: .6rem; }
   .calendar-unit { display: none; }
   .calendar-percent { font-size: .72rem; }
-  .calendar-percent[data-empty] { display: none; }
+  .calendar-percent[data-empty] { font-size: .66rem; }
   .calendar-check { top: 0; right: 0; width: 22px; height: 22px; }
   .calendar-check input { width: 13px; height: 13px; }
 }

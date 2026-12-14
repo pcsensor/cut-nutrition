@@ -149,10 +149,23 @@
     </section>
     <section id="intake-view" data-page="intake" aria-labelledby="intake-title" hidden>
       <div class="intro intake-intro">
-        <div class="intro-copy"><h1 id="intake-title" tabindex="-1">每日热量记录</h1><p>记录每餐摄入，查看全天合计和当前目标的差距。</p></div>
+        <div class="intro-copy"><h1 id="intake-title" tabindex="-1">每日热量记录</h1><p>记录每餐摄入，设定当天目标并查看差距。</p></div>
         <label class="intake-date">记录日期<input id="intake-date" type="date" min="1900-01-01" required></label>
       </div>
       <p id="intake-load-status" class="notice" role="status" hidden></p>
+      <article class="card day-target-card" aria-labelledby="day-target-title">
+        <div class="card-head">
+          <h2 id="day-target-title">当日目标</h2>
+          <p>默认取计算器当前值，可按当天情况修改；修改后随当天保存。</p>
+        </div>
+        <div class="day-target-fields" id="day-target-fields">
+          <label>热量<span class="unit-input"><input id="target-calories" type="number" min="1" max="20000" step="1" inputmode="numeric" placeholder="未设定"><span>kcal</span></span></label>
+          <label>蛋白质<span class="unit-input"><input id="target-protein" type="number" min="0" max="5000" step=".1" inputmode="decimal" placeholder="未设定"><span>g</span></span></label>
+          <label>碳水<span class="unit-input"><input id="target-carb" type="number" min="0" max="5000" step=".1" inputmode="decimal" placeholder="未设定"><span>g</span></span></label>
+          <label>脂肪<span class="unit-input"><input id="target-fat" type="number" min="0" max="5000" step=".1" inputmode="decimal" placeholder="未设定"><span>g</span></span></label>
+        </div>
+        <p id="target-feedback" class="feedback" role="status"></p>
+      </article>
       <div class="intake-summary" id="intake-summary" aria-label="每日摄入和目标"></div>
       <p id="intake-goal-note" class="intake-goal-note"></p>
       <article class="card intake-macro-card" id="intake-macro-card" aria-labelledby="intake-macro-title">
@@ -194,19 +207,19 @@
       </div>
       <article class="card secondary-card intake-trend">
         <div class="trend-head">
-          <div class="card-head"><h2>每日摄入趋势</h2><p>以所选日期为截止日，比较每日摄入与当前目标。</p></div>
+          <div class="card-head"><h2>每日摄入趋势</h2><p>以所选日期为截止日，比较每日摄入与目标。</p></div>
           <div class="trend-controls">
             <label>指标<select id="intake-metric"><option value="calories">热量</option><option value="protein">蛋白质</option><option value="carb">碳水</option><option value="fat">脂肪</option></select></label>
             <label>范围<select id="intake-range"><option value="7">最近 7 天</option><option value="14">最近 14 天</option><option value="30">最近 30 天</option></select></label>
           </div>
         </div>
-        <ul class="trend-legend" aria-label="趋势图图例"><li><i class="dot carb-color"></i>实际摄入</li><li id="intake-goal-legend"><i class="goal-symbol"></i>当前目标</li></ul>
+        <ul class="trend-legend" aria-label="趋势图图例"><li><i class="dot carb-color"></i>实际摄入</li><li id="intake-goal-legend"><i class="goal-symbol"></i>目标</li></ul>
         <div id="intake-chart-frame" class="chart-frame intake-chart-frame" hidden><canvas id="intake-chart" role="img" aria-label="每日摄入与目标趋势图"></canvas></div>
         <p id="intake-trend-empty" class="empty-state">录入餐次后，这里会显示每日摄入趋势。</p>
         <details class="trend-details" id="intake-trend-details" hidden>
           <summary>查看每日对比明细</summary>
           <div class="table-wrap"><table>
-            <thead><tr><th scope="col">日期</th><th scope="col">实际摄入</th><th scope="col">当前目标</th><th scope="col">与目标差值</th><th scope="col">三大营养素供能占比</th></tr></thead>
+            <thead><tr><th scope="col">日期</th><th scope="col">实际摄入</th><th scope="col">目标</th><th scope="col">与目标差值</th><th scope="col">三大营养素供能占比</th></tr></thead>
             <tbody id="intake-trend-rows"></tbody>
           </table></div>
         </details>
@@ -216,7 +229,7 @@
       <div class="intro">
         <div class="intro-copy">
           <h1 id="calendar-title" tabindex="-1">饮食日历</h1>
-          <p>按月查看每天的实际热量、当前目标和实际百分比。点击日期可跳到当天的饮食记录。</p>
+          <p>按月查看每天的实际热量、当天目标和实际百分比；未记录的日期不显示目标。点击日期可跳到当天的饮食记录。</p>
         </div>
         <div class="calendar-nav">
           <button class="button subtle" id="calendar-prev" type="button">‹ 上个月</button>
@@ -227,14 +240,13 @@
       <p id="calendar-status" class="notice" role="status" hidden></p>
       <article class="card calendar-card">
         <div class="calendar-toolbar">
-          <p class="calendar-hint">单位 kcal；实际百分比 = 当天实际热量 ÷ 当前每日目标</p>
+          <p class="calendar-hint">单位 kcal；实际百分比 = 当天实际热量 ÷ 当日目标</p>
           <div class="calendar-selection">
             <span id="calendar-selection" aria-live="polite"></span>
             <button class="button subtle" id="calendar-clear" type="button" hidden>取消选择</button>
             <button class="button subtle delete" id="calendar-delete" type="button" disabled>删除所选</button>
           </div>
         </div>
-        <p id="calendar-goal-note" class="calendar-goal-note" hidden></p>
         <div class="calendar-scroll">
           <div class="calendar-inner">
             <div class="calendar-weekdays" aria-hidden="true">

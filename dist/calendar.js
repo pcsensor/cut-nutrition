@@ -9,10 +9,10 @@ const calendarFeedback = $("calendar-feedback");
 const calendarSelectionLabel = $("calendar-selection");
 const calendarDelete = $("calendar-delete");
 const calendarClear = $("calendar-clear");
-const calendarGoalNote = $("calendar-goal-note");
 
 let calendarMonth = monthKey(new Date());
 let calendarEntries = [];
+let calendarTargets = {};
 let calendarLoading = false;
 let calendarRequest;
 let calendarSelection = new Set();
@@ -51,10 +51,9 @@ function blankCalendarCell() {
   return cell;
 }
 
-function makeCalendarCell(day, entries, goals, currentToday) {
+function makeCalendarCell(day, entries, target, currentToday) {
   const future = day > currentToday;
   const actual = entries.length ? totalIntake(entries).calories : null;
-  const target = goals ? goals.calories : null;
   const percent = actual !== null && target ? Math.round(actual / target * 100) : null;
 
   const cell = document.createElement("div");
@@ -72,22 +71,26 @@ function makeCalendarCell(day, entries, goals, currentToday) {
   const dayNumber = document.createElement("span");
   dayNumber.className = "calendar-number";
   dayNumber.textContent = String(Number(day.slice(8)));
+  open.append(dayNumber);
 
-  const amount = document.createElement("span");
-  amount.className = "calendar-kcal";
-  const strong = document.createElement("strong");
-  strong.textContent = actual === null ? "—" : number(actual);
-  amount.append(strong);
-  if (target !== null) {
-    const targetPart = document.createElement("span");
-    targetPart.className = "calendar-target";
-    targetPart.textContent = " / " + number(target);
-    amount.append(targetPart);
+  if (entries.length) {
+    const amount = document.createElement("span");
+    amount.className = "calendar-kcal";
+    const strong = document.createElement("strong");
+    strong.textContent = number(actual);
+    amount.append(strong);
+    if (target !== null) {
+      const targetPart = document.createElement("span");
+      targetPart.className = "calendar-target";
+      targetPart.textContent = " / " + number(target);
+      amount.append(targetPart);
+    }
+    const unit = document.createElement("span");
+    unit.className = "calendar-unit";
+    unit.textContent = " kcal";
+    amount.append(unit);
+    open.append(amount);
   }
-  const unit = document.createElement("span");
-  unit.className = "calendar-unit";
-  unit.textContent = " kcal";
-  amount.append(unit);
 
   const share = document.createElement("span");
   share.className = "calendar-percent";
@@ -98,18 +101,20 @@ function makeCalendarCell(day, entries, goals, currentToday) {
     share.textContent = actual === null ? "未记录" : "—";
     share.dataset.empty = "";
   }
+  open.append(share);
 
   const label = [formatDayLabel(day)];
   if (future) {
     label.push("未来日期");
   } else {
     label.push(actual === null ? "未记录" : "摄入 " + number(actual) + " 千卡");
-    if (target !== null) label.push("目标 " + number(target) + " 千卡");
-    if (percent !== null) label.push("实际 " + percent + "%");
+    if (percent !== null) {
+      label.push("目标 " + number(target) + " 千卡");
+      label.push("实际 " + percent + "%");
+    }
     label.push("点击查看当天记录");
   }
   open.setAttribute("aria-label", label.join("，"));
-  open.append(dayNumber, amount, share);
   open.addEventListener("click", () => openIntakeDay(day));
   cell.append(open);
 
@@ -133,9 +138,6 @@ function makeCalendarCell(day, entries, goals, currentToday) {
 }
 
 function renderCalendar() {
-  const goals = intakeGoals();
-  calendarGoalNote.hidden = Boolean(goals);
-  calendarGoalNote.textContent = goals ? "" : "尚未保存每日目标，目标热量和实际百分比暂不可用。";
   updateCalendarMonthControls();
 
   const [year, month] = calendarMonth.split("-").map(Number);
@@ -152,7 +154,9 @@ function renderCalendar() {
   for (let index = 0; index < leading; index++) cells.push(blankCalendarCell());
   for (let dayNumber = 1; dayNumber <= daysInMonth; dayNumber++) {
     const day = calendarMonth + "-" + String(dayNumber).padStart(2, "0");
-    cells.push(makeCalendarCell(day, byDay.get(day) ?? [], goals, currentToday));
+    const entries = byDay.get(day) ?? [];
+    const target = entries.length ? calendarTargets[day]?.calories ?? null : null;
+    cells.push(makeCalendarCell(day, entries, target, currentToday));
   }
   while (cells.length % 7) cells.push(blankCalendarCell());
   calendarGrid.replaceChildren(...cells);
@@ -166,6 +170,7 @@ async function loadCalendar() {
   calendarRequest = controller;
   calendarLoading = true;
   calendarEntries = [];
+  calendarTargets = {};
   calendarSelection.clear();
   calendarStatus.hidden = false;
   calendarStatus.textContent = "正在读取日历…";
@@ -174,6 +179,7 @@ async function loadCalendar() {
     const data = await api("/calendar?month=" + encodeURIComponent(calendarMonth), { signal: controller.signal });
     if (controller.signal.aborted) return;
     calendarEntries = data.entries;
+    calendarTargets = data.targets ?? {};
     calendarLoading = false;
     calendarStatus.hidden = true;
   } catch (error) {
@@ -223,6 +229,7 @@ calendarDelete.addEventListener("click", async () => {
     const result = await api("/intake", { method: "DELETE", body: { dates: days } });
     const removed = new Set(days);
     calendarEntries = calendarEntries.filter(entry => !removed.has(entry.day));
+    for (const day of removed) delete calendarTargets[day];
     forgetIntakeDays(removed);
     calendarSelection.clear();
     renderCalendar();
@@ -238,8 +245,6 @@ calendarDelete.addEventListener("click", async () => {
 document.addEventListener("nutrition-route", event => {
   if (event.detail === "calendar") loadCalendar();
 });
-
-document.addEventListener("nutrition-goal-change", renderCalendar);
 
 updateCalendarMonthControls();
 updateCalendarSelection();
