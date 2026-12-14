@@ -153,6 +153,18 @@
       <p id="intake-load-status" class="notice" role="status" hidden></p>
       <div class="intake-summary" id="intake-summary" aria-label="每日摄入和目标"></div>
       <p id="intake-goal-note" class="intake-goal-note"></p>
+      <article class="card intake-macro-card" id="intake-macro-card" aria-labelledby="intake-macro-title">
+        <div class="card-head">
+          <h2 id="intake-macro-title">三大营养素供能占比</h2>
+          <p>按当天已记录的克数折算热量：蛋白质和碳水各 4 kcal/g，脂肪 9 kcal/g。</p>
+        </div>
+        <div class="macro-share-bar" id="intake-macro-bar" role="img" aria-label="当天三大营养素供能占比"><span class="protein-share" id="intake-protein-segment"></span><span class="carb-share" id="intake-carb-segment"></span><span class="fat-share" id="intake-fat-segment"></span></div>
+        <ul class="macro-share-legend">
+          <li><i class="dot protein-color"></i>蛋白质 <strong id="intake-protein-share">—</strong><span id="intake-protein-energy"></span></li>
+          <li><i class="dot carb-color"></i>碳水 <strong id="intake-carb-share">—</strong><span id="intake-carb-energy"></span></li>
+          <li><i class="dot fat-color"></i>脂肪 <strong id="intake-fat-share">—</strong><span id="intake-fat-energy"></span></li>
+        </ul>
+      </article>
       <div class="secondary-grid intake-grid">
         <form class="card secondary-card" id="intake-form">
           <div class="card-head"><h2 id="intake-form-title">追加早餐</h2><p>同一餐可以分多次填写，每笔都会计入餐次小计。</p></div>
@@ -192,7 +204,7 @@
         <details class="trend-details" id="intake-trend-details" hidden>
           <summary>查看每日对比明细</summary>
           <div class="table-wrap"><table>
-            <thead><tr><th scope="col">日期</th><th scope="col">实际摄入</th><th scope="col">当前目标</th><th scope="col">与目标差值</th></tr></thead>
+            <thead><tr><th scope="col">日期</th><th scope="col">实际摄入</th><th scope="col">当前目标</th><th scope="col">与目标差值</th><th scope="col">三大营养素供能占比</th></tr></thead>
             <tbody id="intake-trend-rows"></tbody>
           </table></div>
         </details>

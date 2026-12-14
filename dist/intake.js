@@ -45,6 +45,26 @@ function totalIntake(entries) {
   return totals;
 }
 
+function macroEnergyShares(totals) {
+  const energy = [totals.protein * 4, totals.carb * 4, totals.fat * 9];
+  const sum = energy.reduce((total, value) => total + value, 0);
+  if (!(sum > 0)) return null;
+  const exact = energy.map(value => value / sum * 100);
+  const shares = exact.map(value => Math.floor(value));
+  const order = exact
+    .map((value, index) => ({ index, remainder: value - Math.floor(value) }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  const missing = 100 - shares.reduce((total, value) => total + value, 0);
+  for (const { index } of order.slice(0, missing)) shares[index] += 1;
+  return { shares, energy };
+}
+
+function shareLabel(result) {
+  return result
+    ? "蛋白 " + result.shares[0] + "% · 碳水 " + result.shares[1] + "% · 脂肪 " + result.shares[2] + "%"
+    : "—";
+}
+
 function currentMealEntries() {
   return intakeEntries.filter(entry => entry.day === intakeDate.value);
 }
@@ -108,6 +128,19 @@ function renderIntakeSummary(entries, totals, goals) {
     link.textContent = "去计算器设置每日目标";
     note.replaceChildren(link, "，保存后即可查看差值。");
   }
+}
+
+function renderIntakeShares(totals) {
+  const result = macroEnergyShares(totals);
+  ["protein", "carb", "fat"].forEach((key, index) => {
+    $("intake-" + key + "-share").textContent = result ? result.shares[index] + "%" : "—";
+    $("intake-" + key + "-energy").textContent = result
+      ? number(Math.round(result.energy[index])) + " kcal" : "";
+    $("intake-" + key + "-segment").style.width = result ? result.shares[index] + "%" : "0%";
+  });
+  $("intake-macro-bar").setAttribute("aria-label", result
+    ? "蛋白质 " + result.shares[0] + "%，碳水 " + result.shares[1] + "%，脂肪 " + result.shares[2] + "%"
+    : "当天还没有可折算的营养记录");
 }
 
 function intakeButton(label, accessibleName, action) {
@@ -268,7 +301,8 @@ function renderIntakeTrend() {
   $("intake-trend-rows").replaceChildren(...days.slice().reverse().map(({ date, totals }) => {
     const difference = totals && goal !== null ? Math.round((totals[key] - goal) * 10) / 10 : null;
     const label = difference === null ? "—" : (difference > 0 ? "+" : "") + intakeValue(difference, key);
-    return makeRow([date, totals ? intakeValue(totals[key], key) : "未记录", goal === null ? "—" : intakeValue(goal, key), label]);
+    return makeRow([date, totals ? intakeValue(totals[key], key) : "未记录",
+      goal === null ? "—" : intakeValue(goal, key), label, shareLabel(totals && macroEnergyShares(totals))]);
   }));
   drawIntakeChart(days, key, goal);
 }
@@ -277,6 +311,7 @@ function renderIntake() {
   const entries = currentMealEntries();
   const totals = totalIntake(entries);
   renderIntakeSummary(entries, totals, intakeGoals());
+  renderIntakeShares(totals);
   renderIntakeRows(entries, totals);
   renderIntakeTrend();
 }

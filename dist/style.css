@@ -186,6 +186,17 @@ tr:last-child td { border-bottom: 0; }
 .summary-difference { font-size: .79rem; margin-top: 3px; color: #315e4d; }
 .summary-difference[data-over] { color: #875018; }
 .intake-goal-note { color: var(--muted); font-size: .87rem; margin: 9px 0 16px; }
+.intake-macro-card { padding: 19px 23px; margin-bottom: 18px; }
+.intake-macro-card .card-head { margin-bottom: 12px; }
+.macro-share-bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: #edf1ed; }
+.macro-share-bar span { display: block; width: 0; }
+.macro-share-bar .protein-share { background: var(--protein); }
+.macro-share-bar .carb-share { background: var(--carb); }
+.macro-share-bar .fat-share { background: var(--fat); }
+.macro-share-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 5px 22px; padding: 0; margin-top: 11px; font-size: .87rem; }
+.macro-share-legend strong { font-variant-numeric: tabular-nums; }
+.macro-share-legend span { margin-left: 4px; color: var(--muted); font-size: .8rem; }
+.macro-share-legend span:empty { display: none; }
 #intake-load-status { margin-bottom: 12px; }
 .intake-grid { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); }
 .intake-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0 17px; }
@@ -208,6 +219,7 @@ tfoot td { font-weight: 730; background: #f2f6f2; }
   .header-inner nav { order: 3; width: 100%; flex-wrap: wrap; }
   .header-inner nav a { flex: 1 0 auto; text-align: center; }
   .intake-grid { grid-template-columns: minmax(0, 1fr); }
+  .intake-macro-card { padding: 17px 19px; }
 }
 @media (max-width: 540px) {
   .intake-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }

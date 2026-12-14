@@ -113,6 +113,7 @@
 [data-theme="apple"] .history-actions button { border-color: #dce4f2; border-radius: .55rem; min-height: 32px; }
 [data-theme="apple"] .history-actions .append-intake { color: #005bbf; }
 [data-theme="apple"] .summary-card:nth-child(1) .summary-value strong { color: #075cd1; }
+[data-theme="apple"] .macro-share-bar { background: #edf0f6; }
 [data-theme="apple"] .summary-difference { color: #245f56; }
 [data-theme="apple"] .summary-difference[data-over] { color: #865020; }
 [data-theme="apple"] .empty-state { background: #f8f9fd; border-color: #d7e0ee; }
