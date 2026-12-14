@@ -352,6 +352,25 @@ async function loadIntake({ resetForm = false } = {}) {
   }
 }
 
+function openIntakeDay(day) {
+  if (!validDate(day) || day > today()) return;
+  intakeDate.max = today();
+  intakeDate.value = day;
+  if (location.hash === "#intake") loadIntake({ resetForm: true });
+  else location.hash = "#intake";
+}
+
+function forgetIntakeDays(days) {
+  const removed = intakeEntries.filter(entry => days.has(entry.day));
+  activeRequest?.abort();
+  activeRequest = undefined;
+  loadedSelection = "";
+  intakeEntries = intakeEntries.filter(entry => !days.has(entry.day));
+  if (editingId !== null && removed.some(entry => entry.id === editingId)) {
+    beginEntry(intakeForm.elements.meal.value);
+  }
+}
+
 async function saveIntake({ path, method, body, item }) {
   if (savingEntry || loadedSelection !== selectionKey()) return;
   savingEntry = true;

@@ -14,6 +14,7 @@
   <script src="/assets/theme.js" defer></script>
   <script src="/assets/app.js" defer></script>
   <script src="/assets/intake.js" defer></script>
+  <script src="/assets/calendar.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -25,6 +26,7 @@
       <nav class="app-navigation" aria-label="主要导航">
         <a href="#calculator" data-view="calculator">计算器</a>
         <a href="#intake" data-view="intake">每日热量记录</a>
+        <a href="#calendar" data-view="calendar">日历</a>
         <a href="#meals" data-view="meals">餐次分配</a>
         <a href="#progress" data-view="progress">体重记录</a>
       </nav>
@@ -208,6 +210,40 @@
             <tbody id="intake-trend-rows"></tbody>
           </table></div>
         </details>
+      </article>
+    </section>
+    <section id="calendar-view" data-page="calendar" aria-labelledby="calendar-title" hidden>
+      <div class="intro">
+        <div class="intro-copy">
+          <h1 id="calendar-title" tabindex="-1">饮食日历</h1>
+          <p>按月查看每天的实际热量、当前目标和实际百分比。点击日期可跳到当天的饮食记录。</p>
+        </div>
+        <div class="calendar-nav">
+          <button class="button subtle" id="calendar-prev" type="button">‹ 上个月</button>
+          <strong id="calendar-month" aria-live="polite"></strong>
+          <button class="button subtle" id="calendar-next" type="button">下个月 ›</button>
+        </div>
+      </div>
+      <p id="calendar-status" class="notice" role="status" hidden></p>
+      <article class="card calendar-card">
+        <div class="calendar-toolbar">
+          <p class="calendar-hint">单位 kcal；实际百分比 = 当天实际热量 ÷ 当前每日目标</p>
+          <div class="calendar-selection">
+            <span id="calendar-selection" aria-live="polite"></span>
+            <button class="button subtle" id="calendar-clear" type="button" hidden>取消选择</button>
+            <button class="button subtle delete" id="calendar-delete" type="button" disabled>删除所选</button>
+          </div>
+        </div>
+        <p id="calendar-goal-note" class="calendar-goal-note" hidden></p>
+        <div class="calendar-scroll">
+          <div class="calendar-inner">
+            <div class="calendar-weekdays" aria-hidden="true">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div class="calendar-grid" id="calendar-grid"></div>
+          </div>
+        </div>
+        <p id="calendar-feedback" class="feedback" role="status"></p>
       </article>
     </section>
     <section id="meals-view" data-page="meals" aria-labelledby="meals-title" hidden>

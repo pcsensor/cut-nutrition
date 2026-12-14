@@ -261,7 +261,8 @@ def create_app(path, secure_cookie=False):
 
     @app.get("/assets/<name>")
     def assets(name):
-        if name not in {"style.css", "apple.css", "app.js", "model.js", "api.js", "intake.js", "theme.js", "login.js"}:
+        if name not in {"style.css", "apple.css", "app.js", "model.js", "api.js", "intake.js", "calendar.js",
+                        "theme.js", "login.js"}:
             abort(404)
         return send_from_directory(WEB_ROOT, name)
 
@@ -322,6 +323,22 @@ def create_app(path, secure_cookie=False):
             ratios=json.loads(settings["ratios"]) if settings else [30, 40, 30],
             weights={row["day"]: row["tenths_kg"] / 10 for row in weights},
         )
+
+    @app.get("/api/calendar")
+    def calendar_entries():
+        month = request.args.get("month", "")
+        match = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", month)
+        if not match or not 1900 <= int(match.group(1)) <= 2100:
+            abort(400, description="月份格式不正确。")
+        year, month_number = int(match.group(1)), int(match.group(2))
+        start = date(year, month_number, 1)
+        end = date(year + month_number // 12, month_number % 12 + 1, 1) - timedelta(days=1)
+        records = g.db.execute(
+            f"""SELECT {ENTRY_COLUMNS} FROM intake
+            WHERE user_id = ? AND day BETWEEN ? AND ? ORDER BY day, meal, id""",
+            (g.user["id"], start.isoformat(), end.isoformat()),
+        )
+        return jsonify(entries=[meal_entry(row) for row in records])
 
     @app.put("/api/theme")
     def save_theme():
@@ -403,6 +420,23 @@ def create_app(path, secure_cookie=False):
             (g.user["id"], start.isoformat(), end.isoformat()),
         )
         return jsonify(entries=[meal_entry(row) for row in records])
+
+    @app.delete("/api/intake")
+    def delete_intake_days():
+        dates = json_fields().get("dates")
+        if (not isinstance(dates, list) or not 1 <= len(dates) <= 366
+                or any(not isinstance(value, str) for value in dates)):
+            abort(400, description="请选择要删除的日期。")
+        unique = list(dict.fromkeys(dates))
+        for value in unique:
+            validate_date(value)
+        placeholders = ",".join("?" for _ in unique)
+        with g.db:
+            cursor = g.db.execute(
+                f"DELETE FROM intake WHERE user_id = ? AND day IN ({placeholders})",
+                (g.user["id"], *unique),
+            )
+        return jsonify(deleted=cursor.rowcount)
 
     @app.post("/api/intake/<day>/<meal>")
     def add_intake(day, meal):
