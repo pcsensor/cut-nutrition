@@ -167,10 +167,12 @@ function renderIntakeSummary(entries, totals, goals) {
   }
 }
 
-function renderIntakeShares(totals) {
+function renderIntakeShares(totals, goals) {
+  const target = macroKeys.every(key => goals[key] != null) && macroEnergyShares(goals);
   const result = macroEnergyShares(totals);
   macroKeys.forEach((key, index) => {
     $("intake-" + key + "-share").textContent = result ? result.shares[index] + "%" : "—";
+    $("intake-" + key + "-target-share").textContent = target ? "（目标 " + target.shares[index] + "%）" : "";
     $("intake-" + key + "-energy").textContent = result
       ? number(Math.round(result.energy[index])) + " kcal" : "";
     $("intake-" + key + "-segment").style.width = result ? result.shares[index] + "%" : "0%";
@@ -353,8 +355,9 @@ function renderIntakeTrend() {
 function renderIntake() {
   const entries = currentMealEntries();
   const totals = totalIntake(entries);
-  renderIntakeSummary(entries, totals, dayGoals());
-  renderIntakeShares(totals);
+  const goals = dayGoals();
+  renderIntakeSummary(entries, totals, goals);
+  renderIntakeShares(totals, goals);
   renderIntakeRows(entries, totals);
   renderIntakeTrend();
 }
