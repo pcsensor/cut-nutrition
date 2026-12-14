@@ -219,7 +219,7 @@ function renderWeights() {
   $("chart-frame").hidden = records.length < 2;
   $("history-empty").hidden = records.length !== 0;
   $("history-table-wrap").hidden = records.length === 0;
-  $("export").disabled = records.length === 0;
+  $("weight-range").disabled = $("export").disabled = records.length === 0;
   const recent = records.slice(-14);
   const latest = recent.at(-1);
   const difference = latest ? Math.round((latest[1] - recent[0][1]) * 10) / 10 : 0;
@@ -386,17 +386,67 @@ $("weight-import-file").addEventListener("change", async event => {
   }
 });
 
-$("export").addEventListener("click", () => {
-  const content = "\uFEFF日期,体重（kg）\r\n" + sortedWeights().map(([date, weight]) => date + "," + weight).join("\r\n") + "\r\n";
+function weightCsv(records) {
+  return "\uFEFF日期,体重（kg）\r\n" + records.map(([date, weight]) => date + "," + weight).join("\r\n") + "\r\n";
+}
+
+$("export").addEventListener("click", () => downloadCsv("weight-records.csv", weightCsv(sortedWeights())));
+
+$("weight-range").addEventListener("click", () => {
+  const records = sortedWeights();
+  openRangeExport("体重记录", records[0][0], records[records.length - 1][0], (start, end) => {
+    const selected = records.filter(([day]) => day >= start && day <= end);
+    if (!selected.length) throw new Error("所选日期内没有体重记录，请调整日期。");
+    return weightCsv(selected);
+  });
+});
+
+function openRangeExport(title, first, last, generateCsv) {
+  const dialog = $("export-dialog");
+  const form = $("export-form");
+  const { start, end } = form.elements;
+  const submit = form.querySelector('[type="submit"]');
+  const controller = new AbortController();
+  $("export-title").textContent = "导出" + title;
+  start.max = end.max = today();
+  start.value = first;
+  end.value = last;
+  feedback("export-feedback");
+  dialog.onclose = () => controller.abort();
+  $("export-cancel").onclick = () => dialog.close();
+  form.oninput = () => feedback("export-feedback");
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (start.value > end.value) {
+      feedback("export-feedback", "开始日期不能晚于结束日期。", true);
+      return;
+    }
+    start.disabled = end.disabled = submit.disabled = true;
+    feedback("export-feedback", "正在准备导出…");
+    try {
+      const content = await generateCsv(start.value, end.value, controller.signal);
+      if (!dialog.open || controller.signal.aborted) return;
+      downloadCsv(title + "-" + start.value + "至" + end.value + ".csv", content);
+      dialog.close();
+    } catch (error) {
+      if (!controller.signal.aborted) feedback("export-feedback", error.message, true);
+    } finally {
+      start.disabled = end.disabled = submit.disabled = false;
+    }
+  };
+  dialog.showModal();
+}
+
+function downloadCsv(filename, content) {
   const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "weight-records.csv";
+  link.download = filename;
   document.body.append(link);
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
+}
 
 const pages = Array.from(document.querySelectorAll("[data-page]"));
 const navLinks = Array.from(document.querySelectorAll("[data-view]"));

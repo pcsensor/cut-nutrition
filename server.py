@@ -26,7 +26,7 @@ PASSWORD_METHOD = "scrypt:131072:8:1"
 USERNAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9_.-]{2,31}")
 MEALS = ("breakfast", "lunch", "dinner", "snack")
 THEMES = {"classic", "apple"}
-ENTRY_COLUMNS = "id, day, meal, calories, protein, carb, fat"
+ENTRY_COLUMNS = "id, day, meal, name, calories, protein, carb, fat"
 NUTRIENTS = ("calories", "protein", "carb", "fat")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS intake (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     day TEXT NOT NULL,
     meal TEXT NOT NULL CHECK(meal IN ('breakfast','lunch','dinner','snack')),
+    name TEXT NOT NULL DEFAULT '',
     calories INTEGER NOT NULL CHECK(calories BETWEEN 0 AND 200000),
     protein INTEGER NOT NULL CHECK(protein BETWEEN 0 AND 50000),
     carb INTEGER NOT NULL CHECK(carb BETWEEN 0 AND 50000),
@@ -116,6 +117,8 @@ def initialize(path):
                 db.execute("""INSERT INTO intake(user_id, day, meal, calories, protein, carb, fat)
                               SELECT user_id, day, meal, calories, protein, carb, fat FROM intake_legacy""")
                 db.execute("DROP TABLE intake_legacy")
+            elif intake_columns and "name" not in intake_columns:
+                db.execute("ALTER TABLE intake ADD COLUMN name TEXT NOT NULL DEFAULT ''")
             db.execute("CREATE INDEX IF NOT EXISTS intake_user_day ON intake(user_id, day, meal, id)")
 
 
@@ -180,8 +183,15 @@ def profile_fields(body):
 
 
 def meal_entry(row):
-    return {"id": row["id"], "day": row["day"], "meal": row["meal"],
+    return {"id": row["id"], "day": row["day"], "meal": row["meal"], "name": row["name"],
             **{key: row[key] / 10 for key in NUTRIENTS}}
+
+
+def entry_name(body):
+    name = body.get("name", "")
+    if not isinstance(name, str) or len(name) > 100 or re.search(r"[\x00-\x1f\ud800-\udfff]", name):
+        abort(400, description="名称请填写不超过 100 个字符的单行文本。")
+    return name.strip()
 
 
 def intake_values(body):
@@ -399,15 +409,7 @@ def create_app(path, secure_cookie=False):
             weights={row["day"]: row["tenths_kg"] / 10 for row in weights},
         )
 
-    @app.get("/api/calendar")
-    def calendar_entries():
-        month = request.args.get("month", "")
-        match = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", month)
-        if not match or not 1900 <= int(match.group(1)) <= 2100:
-            abort(400, description="月份格式不正确。")
-        year, month_number = int(match.group(1)), int(match.group(2))
-        start = date(year, month_number, 1)
-        end = date(year + month_number // 12, month_number % 12 + 1, 1) - timedelta(days=1)
+    def intake_period(start, end):
         records = g.db.execute(
             f"""SELECT {ENTRY_COLUMNS} FROM intake
             WHERE user_id = ? AND day BETWEEN ? AND ? ORDER BY day, meal, id""",
@@ -417,6 +419,23 @@ def create_app(path, secure_cookie=False):
             entries=[meal_entry(row) for row in records],
             targets=day_target_rows(g.db, g.user["id"], start.isoformat(), end.isoformat()),
         )
+
+    @app.get("/api/calendar")
+    def calendar_entries():
+        if "start" in request.args or "end" in request.args:
+            start = validate_date(request.args.get("start"))
+            end = validate_date(request.args.get("end"))
+            if start > end:
+                abort(400, description="开始日期不能晚于结束日期。")
+            return intake_period(start, end)
+        month = request.args.get("month", "")
+        match = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", month)
+        if not match or not 1900 <= int(match.group(1)) <= 2100:
+            abort(400, description="月份格式不正确。")
+        year, month_number = int(match.group(1)), int(match.group(2))
+        start = date(year, month_number, 1)
+        end = date(year + month_number // 12, month_number % 12 + 1, 1) - timedelta(days=1)
+        return intake_period(start, end)
 
     @app.put("/api/targets/<day>")
     def save_day_target(day):
@@ -500,15 +519,7 @@ def create_app(path, secure_cookie=False):
         if days not in {"7", "14", "30"}:
             abort(400, description="请选择 7、14 或 30 天。")
         start = end - timedelta(days=int(days) - 1)
-        records = g.db.execute(
-            f"""SELECT {ENTRY_COLUMNS} FROM intake
-            WHERE user_id = ? AND day BETWEEN ? AND ? ORDER BY day, meal, id""",
-            (g.user["id"], start.isoformat(), end.isoformat()),
-        )
-        return jsonify(
-            entries=[meal_entry(row) for row in records],
-            targets=day_target_rows(g.db, g.user["id"], start.isoformat(), end.isoformat()),
-        )
+        return intake_period(start, end)
 
     @app.delete("/api/intake")
     def delete_intake_days():
@@ -542,9 +553,9 @@ def create_app(path, secure_cookie=False):
         user_id = g.user["id"]
         with g.db:
             cursor = g.db.execute(
-                """INSERT INTO intake(user_id, day, meal, request_id, calories, protein, carb, fat)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, request_id) DO NOTHING""",
-                (user_id, day, meal, token, *values),
+                """INSERT INTO intake(user_id, day, meal, request_id, name, calories, protein, carb, fat)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, request_id) DO NOTHING""",
+                (user_id, day, meal, token, entry_name(body), *values),
             )
             row = g.db.execute(f"SELECT {ENTRY_COLUMNS} FROM intake WHERE user_id = ? AND request_id = ?",
                                (user_id, token)).fetchone()
@@ -570,9 +581,9 @@ def create_app(path, secure_cookie=False):
             values = intake_values(body)
             targets = optional_day_targets(body)
             cursor = g.db.execute(
-                """UPDATE intake SET calories = ?, protein = ?, carb = ?, fat = ?
+                """UPDATE intake SET name = COALESCE(?, name), calories = ?, protein = ?, carb = ?, fat = ?
                 WHERE user_id = ? AND id = ?""",
-                (*values, *lookup),
+                (entry_name(body) if "name" in body else None, *values, *lookup),
             )
             if not cursor.rowcount:
                 abort(404, description="这笔记录已不存在。")

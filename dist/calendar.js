@@ -9,6 +9,7 @@ const calendarFeedback = $("calendar-feedback");
 const calendarSelectionLabel = $("calendar-selection");
 const calendarDelete = $("calendar-delete");
 const calendarClear = $("calendar-clear");
+const calendarExport = $("calendar-export");
 
 let calendarMonth = monthKey(new Date());
 let calendarEntries = [];
@@ -39,7 +40,10 @@ function updateCalendarMonthControls() {
 
 function updateCalendarSelection() {
   const count = calendarSelection.size;
-  calendarSelectionLabel.textContent = count ? "已选 " + count + " 天" : "勾选有记录的日期可批量删除";
+  calendarSelectionLabel.textContent = count ? "已选 " + count + " 天" : "勾选日期可导出或删除";
+  calendarExport.textContent = count ? "导出所选 CSV" : "导出整月 CSV";
+  calendarExport.disabled = calendarLoading || calendarDeleting || !calendarStatus.hidden;
+  $("calendar-range").disabled = calendarDeleting;
   calendarDelete.disabled = count === 0 || calendarLoading || calendarDeleting;
   calendarClear.hidden = count === 0 || calendarDeleting;
 }
@@ -124,7 +128,7 @@ function makeCalendarCell(day, entries, target, currentToday) {
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.checked = calendarSelection.has(day);
-    checkbox.setAttribute("aria-label", "选择" + formatDayLabel(day) + "，用于批量删除");
+    checkbox.setAttribute("aria-label", "选择" + formatDayLabel(day) + "，用于导出或删除");
     checkbox.addEventListener("change", () => {
       if (checkbox.checked) calendarSelection.add(day);
       else calendarSelection.delete(day);
@@ -137,25 +141,46 @@ function makeCalendarCell(day, entries, target, currentToday) {
   return cell;
 }
 
-function renderCalendar() {
-  updateCalendarMonthControls();
-
+function monthEnd() {
   const [year, month] = calendarMonth.split("-").map(Number);
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+
+function calendarDays(start = calendarMonth + "-01", end = monthEnd(), entries = calendarEntries, targets = calendarTargets) {
   const byDay = new Map();
-  for (const entry of calendarEntries) {
+  for (const entry of entries) {
     if (!byDay.has(entry.day)) byDay.set(entry.day, []);
     byDay.get(entry.day).push(entry);
   }
+  const days = [];
+  const cursor = new Date(start);
+  const last = new Date(end);
+  while (cursor <= last) {
+    const day = cursor.toISOString().slice(0, 10);
+    days.push({ day, entries: byDay.get(day) ?? [], goals: targets[day] });
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return days;
+}
 
+$("calendar-range").addEventListener("click", () => {
+  const last = monthEnd();
+  openRangeExport("饮食日历", calendarMonth + "-01", last > today() ? today() : last, async (start, end, signal) => {
+    const query = new URLSearchParams({ start, end });
+    const data = await api("/calendar?" + query, { signal });
+    return calendarCsv(calendarDays(start, end, data.entries, data.targets));
+  });
+});
+
+function renderCalendar() {
+  updateCalendarMonthControls();
+  const [year, month] = calendarMonth.split("-").map(Number);
   const leading = (new Date(year, month - 1, 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month, 0).getDate();
   const currentToday = today();
   const cells = [];
   for (let index = 0; index < leading; index++) cells.push(blankCalendarCell());
-  for (let dayNumber = 1; dayNumber <= daysInMonth; dayNumber++) {
-    const day = calendarMonth + "-" + String(dayNumber).padStart(2, "0");
-    const entries = byDay.get(day) ?? [];
-    const target = entries.length ? calendarTargets[day]?.calories ?? null : null;
+  for (const { day, entries, goals } of calendarDays()) {
+    const target = entries.length ? goals?.calories ?? null : null;
     cells.push(makeCalendarCell(day, entries, target, currentToday));
   }
   while (cells.length % 7) cells.push(blankCalendarCell());
@@ -163,6 +188,53 @@ function renderCalendar() {
   calendarGrid.setAttribute("aria-busy", String(calendarLoading));
   updateCalendarSelection();
 }
+
+function calendarCsv(days) {
+  const header = ["日期", "记录笔数"];
+  for (const key of nutrientKeys) {
+    const { label, unit } = nutrientFields[key];
+    header.push(`实际${label}(${unit})`, `目标${label}(${unit})`, `${label}差值(实际-目标,${unit})`, `${label}达成率`);
+  }
+  for (const key of macroKeys) {
+    const { label } = nutrientFields[key];
+    header.push(`实际${label}供能(kcal)`, `目标${label}供能(kcal)`, `实际${label}供能比`, `目标${label}供能比`);
+  }
+  header.push("餐次与名称");
+  const rows = [header];
+  const round = value => Math.round(value * 10) / 10;
+  for (const { day, entries, goals } of days) {
+    const totals = entries.length ? totalIntake(entries) : null;
+    const row = [day, entries.length];
+    for (const key of nutrientKeys) {
+      const actual = totals?.[key];
+      const target = goals?.[key];
+      row.push(actual, target, actual != null && target != null ? round(actual - target) : "",
+        actual != null && target > 0 ? round(actual / target * 100) + "%" : "");
+    }
+    const actualShares = totals && macroEnergyShares(totals);
+    const targetShares = macroKeys.every(key => goals?.[key] != null) && macroEnergyShares(goals);
+    macroKeys.forEach((key, i) => {
+      const factor = kcalPerGram[key];
+      row.push(totals ? round(totals[key] * factor) : "", goals?.[key] != null ? round(goals[key] * factor) : "",
+        actualShares ? actualShares.shares[i] + "%" : "", targetShares ? targetShares.shares[i] + "%" : "");
+    });
+    // Start the text cell with a fixed meal label so names cannot become spreadsheet formulas.
+    row.push(Object.entries(intakeMeals).flatMap(([meal, label]) =>
+      entries.filter(entry => entry.meal === meal).map((entry, i) =>
+        label + "：" + (entry.name || `第 ${i + 1} 笔`))).join("；"));
+    rows.push(row);
+  }
+  return "\uFEFF" + rows.map(row => row.map(value =>
+    '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+
+calendarExport.addEventListener("click", () => {
+  const currentToday = today();
+  const days = calendarDays().filter(({ day }) =>
+    day <= currentToday && (!calendarSelection.size || calendarSelection.has(day)));
+  const suffix = calendarSelection.size ? "-所选" : "";
+  downloadCsv("饮食日历-" + calendarMonth + suffix + ".csv", calendarCsv(days));
+});
 
 async function loadCalendar() {
   calendarRequest?.abort();

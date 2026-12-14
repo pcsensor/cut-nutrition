@@ -185,6 +185,7 @@
           <div class="card-head"><h2 id="intake-form-title">追加早餐</h2><p>同一餐可以分多次填写，每笔都会计入餐次小计。</p></div>
           <label class="intake-meal">餐次<select name="meal"><option value="breakfast">早餐</option><option value="lunch">午餐</option><option value="dinner">晚餐</option><option value="snack">加餐</option></select></label>
           <div class="intake-fields">
+            <label class="entry-name">名称（选填）<input name="entryName" type="text" maxlength="100" placeholder="例如：鸡胸肉沙拉"></label>
             <label>热量<span class="unit-input"><input name="calories" type="number" min="0" max="20000" step=".1" inputmode="decimal" placeholder="0" required><span>kcal</span></span></label>
             <label>蛋白质<span class="unit-input"><input name="protein" type="number" min="0" max="5000" step=".1" inputmode="decimal" placeholder="0" required><span>g</span></span></label>
             <label>碳水<span class="unit-input"><input name="carb" type="number" min="0" max="5000" step=".1" inputmode="decimal" placeholder="0" required><span>g</span></span></label>
@@ -229,7 +230,7 @@
       <div class="intro">
         <div class="intro-copy">
           <h1 id="calendar-title" tabindex="-1">饮食日历</h1>
-          <p>按月查看每天的实际热量、当天目标和实际百分比；未记录的日期不显示目标。点击日期可跳到当天的饮食记录。</p>
+          <p>点击日期查看当天记录。导出 CSV 可对比每天的实际摄入、目标和三大营养素供能比。</p>
         </div>
         <div class="calendar-nav">
           <button class="button subtle" id="calendar-prev" type="button">‹ 上个月</button>
@@ -244,6 +245,8 @@
           <div class="calendar-selection">
             <span id="calendar-selection" aria-live="polite"></span>
             <button class="button subtle" id="calendar-clear" type="button" hidden>取消选择</button>
+            <button class="button subtle" id="calendar-range" type="button">按日期导出</button>
+            <button class="button primary" id="calendar-export" type="button" disabled>导出整月 CSV</button>
             <button class="button subtle delete" id="calendar-delete" type="button" disabled>删除所选</button>
           </div>
         </div>
@@ -286,7 +289,8 @@
       <div class="intro"><div class="intro-copy"><h1 id="progress-title" tabindex="-1">体重记录</h1><p>记录每日体重，查看近期趋势。</p></div><div class="weight-tools">
           <input type="file" id="weight-import-file" accept=".csv,text/csv" hidden>
           <button class="button subtle" id="weight-import" type="button">导入 CSV</button>
-          <button class="button subtle" id="export" type="button" disabled>导出 CSV</button>
+          <button class="button subtle" id="export" type="button" disabled>导出全部 CSV</button>
+          <button class="button subtle" id="weight-range" type="button" disabled>按日期导出</button>
         </div></div>
       <div class="secondary-grid">
         <form id="weight-form" class="card secondary-card">
@@ -312,6 +316,20 @@
         </table></div>
       </article>
     </section>
+    <dialog id="export-dialog" class="card" aria-labelledby="export-title">
+      <form id="export-form">
+        <div class="card-head"><h2 id="export-title"></h2><p>包含开始和结束当天，可跨月、跨年。</p></div>
+        <div class="export-dates">
+          <label>开始日期<input name="start" type="date" min="1900-01-01" required></label>
+          <label>结束日期<input name="end" type="date" min="1900-01-01" required></label>
+        </div>
+        <p class="feedback" id="export-feedback" role="status"></p>
+        <div class="export-actions">
+          <button class="button subtle" id="export-cancel" type="button">取消</button>
+          <button class="button primary" type="submit">导出 CSV</button>
+        </div>
+      </form>
+    </dialog>
     <footer class="footer"><span>个人减脂饮食计算器</span><span>参数与记录保存在当前账号的 SQLite 数据库中</span></footer>
   </main>
 </body>

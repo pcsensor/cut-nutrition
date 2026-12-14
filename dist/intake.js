@@ -11,6 +11,8 @@ const nutrientFields = {
   carb: { label: "碳水", unit: "g" },
   fat: { label: "脂肪", unit: "g" }
 };
+const kcalPerGram = { protein: 4, carb: 4, fat: 9 };
+const macroKeys = Object.keys(kcalPerGram);
 const nutrientKeys = Object.keys(nutrientFields);
 const intakeTargets = Object.fromEntries(nutrientKeys.map(key => [key, $("target-" + key)]));
 const targetFields = $("day-target-fields");
@@ -78,7 +80,7 @@ function totalIntake(entries) {
 }
 
 function macroEnergyShares(totals) {
-  const energy = [totals.protein * 4, totals.carb * 4, totals.fat * 9];
+  const energy = macroKeys.map(key => totals[key] * kcalPerGram[key]);
   const sum = energy.reduce((total, value) => total + value, 0);
   if (!(sum > 0)) return null;
   const exact = energy.map(value => value / sum * 100);
@@ -125,11 +127,12 @@ function renderEntryForm() {
 function beginEntry(meal, item = null, focus = false) {
   editingId = item?.id ?? null;
   intakeForm.elements.meal.value = meal;
+  intakeForm.elements.entryName.value = item?.name ?? "";
   for (const key of nutrientKeys) intakeForm.elements[key].value = item ? item[key] : "";
   renderEntryForm();
   if (focus) {
     feedback("intake-feedback");
-    intakeForm.elements.calories.focus();
+    intakeForm.elements.entryName.focus();
   }
 }
 
@@ -166,7 +169,7 @@ function renderIntakeSummary(entries, totals, goals) {
 
 function renderIntakeShares(totals) {
   const result = macroEnergyShares(totals);
-  ["protein", "carb", "fat"].forEach((key, index) => {
+  macroKeys.forEach((key, index) => {
     $("intake-" + key + "-share").textContent = result ? result.shares[index] + "%" : "—";
     $("intake-" + key + "-energy").textContent = result
       ? number(Math.round(result.energy[index])) + " kcal" : "";
@@ -211,10 +214,10 @@ function renderIntakeRows(entries, totals) {
       mealRow.className = "intake-meal-row";
       rows.push(mealRow);
       items.forEach((item, index) => {
-        const label = "第 " + (index + 1) + " 笔";
+        const label = item.name || "第 " + (index + 1) + " 笔";
         const edit = intakeButton("编辑", "编辑" + name + label, () => beginEntry(meal, item, true));
         const remove = intakeButton("删除", "删除" + name + label, () => {
-          if (window.confirm("删除" + name + "的第 " + (index + 1) + " 笔记录？")) {
+          if (window.confirm("删除" + name + "的「" + label + "」记录？")) {
             saveIntake({ path: "/intake/entries/" + item.id, method: "DELETE", item });
           }
         });
@@ -489,6 +492,7 @@ intakeForm.addEventListener("submit", event => {
   event.preventDefault();
   if (savingEntry || loadedSelection !== selectionKey()) return;
   const body = Object.fromEntries(nutrientKeys.map(key => [key, intakeForm.elements[key].valueAsNumber]));
+  body.name = intakeForm.elements.entryName.value.trim();
   const goals = dayGoals();
   if (nutrientKeys.every(key => goals[key] !== null)) body.targets = goals;
   if (editingId !== null) {
