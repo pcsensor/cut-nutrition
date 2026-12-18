@@ -125,8 +125,6 @@
 [data-theme="apple"] .calendar-cell.is-today,
 [data-theme="apple"] .calendar-cell.is-selected { border-color: #126ce4; box-shadow: inset 0 0 0 2px #126ce4; }
 [data-theme="apple"] .calendar-cell.is-selected { background: #e9f1ff; }
-[data-theme="apple"] .calendar-day:hover:not(:disabled) { background: #eaf1fc; }
-[data-theme="apple"] .calendar-cell.has-data .calendar-day:hover:not(:disabled) { background: #f0f5fd; }
 [data-theme="apple"] .calendar-number, [data-theme="apple"] .calendar-kcal strong { color: #222836; }
 [data-theme="apple"] .calendar-cell.is-today .calendar-number { color: #005dc7; }
 [data-theme="apple"] .calendar-check input { accent-color: #0866d9; }

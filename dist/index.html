@@ -230,7 +230,7 @@
       <div class="intro">
         <div class="intro-copy">
           <h1 id="calendar-title" tabindex="-1">饮食日历</h1>
-          <p>点击日期查看当天记录。导出 CSV 可对比每天的实际摄入、目标和三大营养素供能比。</p>
+          <p>点食物看完整清单，点日期编辑当天记录。</p>
         </div>
         <div class="calendar-nav">
           <button class="button subtle" id="calendar-prev" type="button">‹ 上个月</button>
@@ -238,10 +238,18 @@
           <button class="button subtle" id="calendar-next" type="button">下个月 ›</button>
         </div>
       </div>
+      <dialog id="calendar-menu" class="card" aria-labelledby="calendar-menu-title">
+        <form method="dialog">
+          <h2 id="calendar-menu-title"></h2>
+          <button class="button subtle" autofocus>关闭</button>
+        </form>
+        <div id="calendar-menu-list"></div>
+        <button id="calendar-menu-edit" class="button primary" type="button">查看或编辑当天记录</button>
+      </dialog>
       <p id="calendar-status" class="notice" role="status" hidden></p>
       <article class="card calendar-card">
         <div class="calendar-toolbar">
-          <p class="calendar-hint">单位 kcal；实际百分比 = 当天实际热量 ÷ 当日目标</p>
+          <p class="calendar-hint">实际摄入 / 目标（kcal） · 百分比为目标达成率</p>
           <div class="calendar-selection">
             <span id="calendar-selection" aria-live="polite"></span>
             <button class="button subtle" id="calendar-clear" type="button" hidden>取消选择</button>

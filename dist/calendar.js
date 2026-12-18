@@ -55,6 +55,54 @@ function blankCalendarCell() {
   return cell;
 }
 
+const calendarMenu = $("calendar-menu");
+
+function makeFoodPreview(day, entries) {
+  const meals = Object.entries(intakeMeals).map(([meal, label]) => ({
+    label, items: entries.filter(entry => entry.meal === meal)
+  })).filter(group => group.items.length);
+  const names = meals.flatMap(({ label, items }) =>
+    items.map(entry => entry.name || label + "（未命名）"));
+
+  const preview = document.createElement("button");
+  preview.type = "button";
+  preview.className = "calendar-food";
+  preview.setAttribute("aria-haspopup", "dialog");
+  preview.setAttribute("aria-label", formatDayLabel(day) + "，查看全部 " + entries.length + " 笔饮食记录");
+  const summary = document.createElement("span");
+  summary.textContent = names.join("、\u200b");
+  preview.append(summary);
+  summary.id = "calendar-food-" + day;
+  preview.setAttribute("aria-describedby", summary.id);
+  preview.addEventListener("click", () => {
+    $("calendar-menu-title").textContent = formatDayLabel(day) + " · " + entries.length + " 笔记录";
+    const list = $("calendar-menu-list");
+    list.replaceChildren();
+    for (const { label, items } of meals) {
+      const heading = document.createElement("h3");
+      heading.textContent = label;
+      const foods = document.createElement("ul");
+      items.forEach((entry, index) => {
+        const row = document.createElement("li");
+        const name = document.createElement("span");
+        name.textContent = entry.name || "第 " + (index + 1) + " 笔（未命名）";
+        const energy = document.createElement("span");
+        energy.textContent = number(entry.calories) + " kcal";
+        row.append(name, energy);
+        foods.append(row);
+      });
+      list.append(heading, foods);
+    }
+    $("calendar-menu-edit").onclick = () => {
+      calendarMenu.close();
+      openIntakeDay(day);
+    };
+    calendarMenu.showModal();
+    list.scrollTop = 0;
+  });
+  return preview;
+}
+
 function makeCalendarCell(day, entries, target, currentToday) {
   const future = day > currentToday;
   const actual = entries.length ? totalIntake(entries).calories : null;
@@ -75,7 +123,12 @@ function makeCalendarCell(day, entries, target, currentToday) {
   const dayNumber = document.createElement("span");
   dayNumber.className = "calendar-number";
   dayNumber.textContent = String(Number(day.slice(8)));
+  const weekday = document.createElement("span");
+  weekday.className = "calendar-weekday";
+  weekday.textContent = "周" + "日一二三四五六"[new Date(day).getUTCDay()];
+  dayNumber.append(weekday);
   open.append(dayNumber);
+  cell.append(open);
 
   if (entries.length) {
     const amount = document.createElement("span");
@@ -93,7 +146,7 @@ function makeCalendarCell(day, entries, target, currentToday) {
     unit.className = "calendar-unit";
     unit.textContent = " kcal";
     amount.append(unit);
-    open.append(amount);
+    cell.append(makeFoodPreview(day, entries), amount);
   }
 
   const share = document.createElement("span");
@@ -120,7 +173,6 @@ function makeCalendarCell(day, entries, target, currentToday) {
   }
   open.setAttribute("aria-label", label.join("，"));
   open.addEventListener("click", () => openIntakeDay(day));
-  cell.append(open);
 
   if (entries.length && !future) {
     const wrap = document.createElement("label");
@@ -316,6 +368,7 @@ calendarDelete.addEventListener("click", async () => {
 
 document.addEventListener("nutrition-route", event => {
   if (event.detail === "calendar") loadCalendar();
+  else calendarMenu.close();
 });
 
 updateCalendarMonthControls();
